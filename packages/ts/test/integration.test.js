@@ -380,3 +380,53 @@ test(
     assert.equal(await onBook(second), undefined, `quote ${picked.id} is still live after the trade`);
   },
 );
+
+const RFQ_V2 = {
+  chainId: 84532,
+  kind: 2,
+  underlyingAsset: HANDLER,
+  strikeAsset: ASSET,
+  expiry: 1767225600,
+  quantity: "1000000000000000000",
+  taker: MAKER,
+  takerPays: false,
+  legs: [
+    { strike: "280000000000", isPut: true, isTakerBuy: true, collateralAsset: ASSET, collateralAmount: "0" },
+    { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: ASSET, collateralAmount: "200000000" },
+  ],
+};
+
+test("v2: the cli takes the sdk's request, quote and confirm", { skip: !available }, async () => {
+  const rysk = sdk();
+
+  const request = await run(
+    rysk,
+    rysk.v2RequestArgs({ ...RFQ_V2, legs: RFQ_V2.legs.map(({ collateralAmount, ...leg }) => leg) }),
+  );
+  assert.equal(request.code, 0, request.stderr);
+  const sent = JSON.parse(request.stdout);
+  assert.equal(sent.method, "request");
+  assert.equal(sent.params.legs.length, 2);
+
+  const quoted = await run(rysk, rysk.v2QuoteArgs("rfq-1", RFQ_V2, MAKER, "15000000000000000000", "42", 1767139500));
+  assert.equal(quoted.code, 0, quoted.stderr);
+  const q = JSON.parse(quoted.stdout);
+  assert.equal(q.id, "rfq-1");
+  assert.equal(q.params.premiumAsset, ASSET);
+  assert.deepEqual(q.params.legs, RFQ_V2.legs);
+  assert.match(q.params.signature, /^0x[0-9a-f]{130}$/);
+
+  const api = await fakeApi(jsonOk('{"gasFee":"1000"}'));
+  try {
+    const confirmed = await run(rysk, rysk.v2ConfirmArgs(q.params, "7", api.url));
+    assert.equal(confirmed.code, 0, confirmed.stderr);
+    const c = JSON.parse(confirmed.stdout);
+    assert.equal(api.seen[0].path, "/api/gas");
+    assert.equal(c.params.gasFee, "1000");
+    assert.equal(c.params.quoteSignature, q.params.signature);
+    assert.equal(c.params.strike, "300000000000");
+    assert.match(c.params.signature, /^0x[0-9a-f]{130}$/);
+  } finally {
+    api.close();
+  }
+});

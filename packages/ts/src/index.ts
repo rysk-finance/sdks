@@ -2,7 +2,7 @@ import { ChildProcess, exec, spawn } from "child_process";
 import { EventEmitter } from "events";
 import { createInterface } from "readline";
 
-import { HexString, Quote, Transfer } from "./models.js";
+import { HexString, Quote, RequestV2, Transfer } from "./models.js";
 
 class CliWebSocket extends EventEmitter {
   private _closed = false;
@@ -85,7 +85,7 @@ class Rysk {
   private _env: Env;
   private _cli_path: string;
   private _private_key: string;
-  private _minSdkVersion: string = "5.3.0";
+  private _minSdkVersion: string = "5.4.0";
   private _strictVersion: boolean;
 
   /**
@@ -454,6 +454,78 @@ class Rysk {
       ...this._domainArgs(quote),
       ...(quote.isPut ? ["--is_put"] : []),
       ...(quote.isTakerBuy ? ["--is_taker_buy"] : []),
+    ];
+  }
+
+  /**
+   * Taker, v2: opens a strategy rfq on the taker endpoint. The answer, under id
+   * `request`, is the winning quote.
+   */
+  public v2RequestArgs(request: RequestV2) {
+    return [
+      "v2",
+      "request",
+      "--chain_id",
+      request.chainId.toString(),
+      "--underlying",
+      request.underlyingAsset,
+      "--strike_asset",
+      request.strikeAsset,
+      "--expiry",
+      request.expiry.toString(),
+      "--quantity",
+      request.quantity,
+      "--taker",
+      request.taker,
+      "--legs",
+      JSON.stringify(request.legs),
+      ...(request.takerPays ? ["--taker_pays"] : []),
+    ];
+  }
+
+  /**
+   * Maker, v2: bids on a strategy rfq. `rfq` is the broadcast's `result`, as
+   * received; the CLI signs its legs verbatim.
+   */
+  public v2QuoteArgs(
+    rfqId: string,
+    rfq: string | object,
+    maker: HexString,
+    price: string,
+    nonce: string,
+    validUntil: number,
+  ) {
+    return [
+      "v2",
+      "quote",
+      "--rfq_id",
+      rfqId,
+      "--rfq",
+      typeof rfq === "string" ? rfq : JSON.stringify(rfq),
+      "--maker",
+      maker,
+      "--price",
+      price,
+      "--nonce",
+      nonce,
+      "--valid_until",
+      validUntil.toString(),
+    ];
+  }
+
+  /**
+   * Taker, v2: takes the quote a strategy rfq won, as the request's answer
+   * carried it. `apiUrl`, for the gas fee, defaults to the connect's host.
+   */
+  public v2ConfirmArgs(quote: string | object, nonce: string, apiUrl?: string) {
+    return [
+      "v2",
+      "confirm",
+      "--quote",
+      typeof quote === "string" ? quote : JSON.stringify(quote),
+      "--nonce",
+      nonce,
+      ...(apiUrl ? ["--api_url", apiUrl] : []),
     ];
   }
 }

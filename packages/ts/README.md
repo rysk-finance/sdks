@@ -156,6 +156,27 @@ makerProc.send(ryskSDK.quoteArgs(request_id, quoteDetails));
 always comes from the quote, so a domain for another chain - or one carrying a
 `salt` - is rejected instead of being signed against the wrong domain.
 
+### Strategies (v2)
+
+Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
+same sockets. Needs CLI 5.4.0 or newer.
+
+```js
+// maker, on "maker": rfq is the /rfqs/<asset> broadcast's result, signed verbatim
+makerProc.send(ryskSDK.v2QuoteArgs(rfqId, rfq, maker, "15000000000000000000", nonce, validUntil));
+
+// taker, on "taker"
+takerProc.send(ryskSDK.v2RequestArgs({
+  chainId: 999, underlyingAsset: "0x...", strikeAsset: "0x...", expiry, quantity: "1000000000000000000", taker: "0x...",
+  legs: [
+    { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: "0x..." },
+    { strike: "280000000000", isPut: true, isTakerBuy: true, collateralAsset: "0x..." },
+  ],
+  // takerPays: true on a debit spread
+}));
+takerProc.send(ryskSDK.v2ConfirmArgs(winningQuote, nonce)); // the request's answer, as received
+```
+
 ### Premium RFQ (maker)
 
 The premium RFQ api is plain HTTP, so these need no connection: each one runs the CLI

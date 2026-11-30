@@ -176,6 +176,27 @@ rysk_sdk.send(maker, rysk_sdk.quote_args(request_id, quote_details))
 always comes from the quote, so a domain for another chain - or one carrying a
 `salt` - raises instead of being signed against the wrong domain.
 
+### Strategies (v2)
+
+Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
+same sockets. Needs CLI 5.4.0 or newer.
+
+```python
+from ryskV12.models import Leg, RequestV2
+
+# maker, on "maker": rfq is the /rfqs/<asset> broadcast's result, signed verbatim
+rysk_sdk.send(maker, rysk_sdk.v2_quote_args(rfq_id, rfq, maker_address, "15000000000000000000", nonce, valid_until))
+
+# taker, on "taker"
+rysk_sdk.send(taker, rysk_sdk.v2_request_args(RequestV2(
+    chainId=999, underlyingAsset="0x...", strikeAsset="0x...", expiry=expiry,
+    quantity="1000000000000000000", taker="0x...",
+    legs=[Leg("300000000000", True, False, "0x..."), Leg("280000000000", True, True, "0x...")],
+    # takerPays=True on a debit spread
+)))
+rysk_sdk.send(taker, rysk_sdk.v2_confirm_args(winning_quote, nonce))  # the request's answer, as received
+```
+
 ### Premium RFQ (maker)
 
 The premium RFQ api is plain HTTP, so these need no connection: each one runs the CLI

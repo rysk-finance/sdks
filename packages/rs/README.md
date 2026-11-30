@@ -115,6 +115,31 @@ through `execute_lines` instead. A command the cli rejects comes back on
 stdout as a json-rpc error under the id the server would have used; the
 connection stays up.
 
+## Strategies (v2)
+
+Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
+same sockets. Needs CLI 5.4.0 or newer. Quotes and confirmations take the rfq and
+the winning quote as json, as received, so their legs are signed verbatim.
+
+```rust
+use ryskv12::{Leg, RequestV2};
+
+ryskv12::send(&mut maker, &sdk.v2_quote_args(&rfq_id, &rfq_json, &maker_address, "15000000000000000000", &nonce, valid_until))?;
+
+let request = RequestV2 {
+    chain_id: 999,
+    underlying_asset: "0x...".into(),
+    strike_asset: "0x...".into(),
+    expiry,
+    quantity: "1000000000000000000".into(),
+    taker: "0x...".into(),
+    taker_pays: false, // true on a debit spread
+    legs: vec![/* Leg { strike, is_put, is_taker_buy, collateral_asset, collateral_amount: None } */],
+};
+ryskv12::send(&mut taker, &sdk.v2_request_args(&request)?)?;
+ryskv12::send(&mut taker, &sdk.v2_confirm_args(&winning_quote_json, &nonce, None))?;
+```
+
 ## Approving and depositing
 
 Leave the asset out and the cli falls back to the chain's strike asset:

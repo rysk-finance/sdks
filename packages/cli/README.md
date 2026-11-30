@@ -199,6 +199,27 @@ quote ... \
 
 ---
 
+### `v2`
+
+Strategy RFQs: covered calls, cash-secured puts, and credit and debit spreads, on the same
+`/taker`, `/maker` and `/rfqs/<asset>` sockets and method names as v12. Run them inside a
+`connect`, prefixed with `v2`. Answers and errors carry the same ids as their v12 counterparts.
+
+```json
+["v2", "request", "--chain_id", "999", "--underlying", "0x<weth>", "--strike_asset", "0x<usdc>", "--expiry", "<listed expiry>", "--quantity", "<1e18>", "--taker", "<0xtaker>", "--legs", "[{\"strike\":\"300000000000\",\"isPut\":true,\"isTakerBuy\":false,\"collateralAsset\":\"0x<usdc>\"},{\"strike\":\"280000000000\",\"isPut\":true,\"isTakerBuy\":true,\"collateralAsset\":\"0x<usdc>\"}]"]
+["v2", "quote", "--rfq_id", "<rfq id>", "--rfq", "<the rfq broadcast's result, as json>", "--maker", "<0xmaker>", "--price", "<1e18 per unit>", "--nonce", "<n>", "--valid_until", "<unix seconds>"]
+["v2", "confirm", "--quote", "<the request's answer, as json>", "--nonce", "<n>"]
+```
+
+- `request`: legs need `strike` (1e8), `isPut`, `isTakerBuy` and `collateralAsset`. The server sets
+  each leg's `collateralAmount`, the `kind` and the leg order. Pass `--taker_pays` for a debit spread.
+- `quote`: signs a `QuoteV2` over the rfq's legs verbatim, with `premiumAsset` set to its `strikeAsset`.
+- `confirm`: reads the gas fee from `/api/gas` on the connect's host (override with `--api_url`) and
+  signs a `ConfirmationV2` with `RYSK_PRIVATE_KEY`. The server runs every check, then answers `-32601`
+  until strategy execution goes live. It has burned both nonces by then.
+
+---
+
 ### `premium`
 
 Maker and taker actions against the premium RFQ api (`https://premium.rysk.finance`, override with `--url`).

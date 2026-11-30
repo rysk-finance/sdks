@@ -114,6 +114,38 @@ pub struct Quote {
     pub domain: Option<TypedDataDomain>,
 }
 
+/// One option of a v2 strategy. The server sets `collateral_amount` and the leg
+/// order.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Leg {
+    /// 1e8
+    pub strike: String,
+    pub is_put: bool,
+    pub is_taker_buy: bool,
+    pub collateral_asset: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collateral_amount: Option<String>,
+}
+
+/// A v2 strategy rfq, as a taker opens it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestV2 {
+    pub chain_id: i64,
+    pub underlying_asset: String,
+    pub strike_asset: String,
+    /// unix seconds, shared by every leg
+    pub expiry: i64,
+    /// strategy units, 1e18
+    pub quantity: String,
+    pub taker: String,
+    /// true exactly on a debit spread
+    #[serde(default)]
+    pub taker_pays: bool,
+    pub legs: Vec<Leg>,
+}
+
 /// Where your price stands, so you can re-quote rather than wait.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]

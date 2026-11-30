@@ -381,3 +381,62 @@ TEST(nonce_counter_never_repeats_or_rewinds) {
 }
 
 HARNESS_MAIN()
+
+// ------------------------------------------------------------- v2 strategies
+
+static Leg leg(const char* strike, bool is_taker_buy) {
+  Leg l;
+  l.strike = strike;
+  l.is_put = true;
+  l.is_taker_buy = is_taker_buy;
+  l.collateral_asset = ASSET;
+  return l;
+}
+
+static RequestV2 request_v2() {
+  RequestV2 r;
+  r.chain_id = 84532;
+  r.underlying_asset = HANDLER;
+  r.strike_asset = ASSET;
+  r.expiry = 1767225600;
+  r.quantity = "1000000000000000000";
+  r.taker = MAKER;
+  r.legs = {leg("300000000000", false), leg("280000000000", true)};
+  return r;
+}
+
+TEST(v2_request_spells_the_cli_flags_and_carries_the_legs_as_json) {
+  auto args = sdk().v2_request_args(request_v2());
+  CHECK_EQ(args[0], std::string("v2"));
+  CHECK_EQ(args[1], std::string("request"));
+  CHECK_EQ(flag_value(args, "--underlying"), std::string(HANDLER));
+  CHECK_EQ(flag_value(args, "--strike_asset"), std::string(ASSET));
+  // an unset collateralAmount is left for the server, not sent as null
+  auto legs = Json::parse(flag_value(args, "--legs"));
+  auto want = Json::parse(std::string(R"([
+    {"strike":"300000000000","isPut":true,"isTakerBuy":false,"collateralAsset":")") + ASSET + R"("},
+    {"strike":"280000000000","isPut":true,"isTakerBuy":true,"collateralAsset":")" + ASSET + R"("}])");
+  CHECK(legs && want && *legs == *want);
+  CHECK(!has(args, "--taker_pays"));
+  RequestV2 debit = request_v2();
+  debit.taker_pays = true;
+  CHECK(has(sdk().v2_request_args(debit), "--taker_pays"));
+}
+
+TEST(v2_quote_and_confirm_pass_json_through) {
+  Rysk rysk = sdk();
+  auto quote = rysk.v2_quote_args("rfq-1", "{}", MAKER, "1", "42", 1767139500);
+  CHECK_EQ(quote[0] + " " + quote[1] + " " + quote[3], std::string("v2 quote rfq-1"));
+  CHECK_EQ(flag_value(quote, "--rfq"), std::string("{}"));
+  CHECK_EQ(flag_value(quote, "--valid_until"), std::string("1767139500"));
+
+  auto confirm = rysk.v2_confirm_args("{}", "7");
+  CHECK(confirm == (std::vector<std::string>{"v2", "confirm", "--quote", "{}", "--nonce", "7"}));
+  CHECK_EQ(flag_value(rysk.v2_confirm_args("{}", "7", "http://api"), "--api_url"),
+           std::string("http://api"));
+
+  for (const auto& args : {quote, confirm, rysk.v2_request_args(request_v2())}) {
+    CHECK_MSG(!has(args, KEY), args[1] + " leaks the key");
+    CHECK_MSG(!has(args, ""), args[1] + " emits an empty arg");
+  }
+}

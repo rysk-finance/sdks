@@ -549,3 +549,64 @@ TEST(testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade) {
 }
 
 HARNESS_MAIN()
+
+static bool is_sig(const Json& value) {
+  static const std::regex sig("0x[0-9a-f]{130}");
+  auto s = value.as_string();
+  return s && std::regex_match(*s, sig);
+}
+
+TEST(v2_the_cli_takes_the_sdks_request_quote_and_confirm) {
+  if (!have_cli()) return;
+  Rysk rysk = sdk();
+  const std::string asset = ASSET;
+  const std::string legs = R"([{"strike":"280000000000","isPut":true,"isTakerBuy":true,"collateralAsset":")" +
+                           asset + R"(","collateralAmount":"0"},{"strike":"300000000000","isPut":true,"isTakerBuy":false,"collateralAsset":")" +
+                           asset + R"(","collateralAmount":"200000000"}])";
+  const std::string rfq = R"({"chainId":84532,"kind":2,"underlyingAsset":")" + std::string(HANDLER) +
+                          R"(","strikeAsset":")" + asset +
+                          R"(","expiry":1767225600,"quantity":"1000000000000000000","taker":")" +
+                          std::string(MAKER) + R"(","takerPays":false,"legs":)" + legs + "}";
+
+  RequestV2 request;
+  request.chain_id = 84532;
+  request.underlying_asset = HANDLER;
+  request.strike_asset = ASSET;
+  request.expiry = 1767225600;
+  request.quantity = "1000000000000000000";
+  request.taker = MAKER;
+  for (auto [strike, buy] : {std::pair{"280000000000", true}, std::pair{"300000000000", false}}) {
+    Leg leg;
+    leg.strike = strike;
+    leg.is_put = true;
+    leg.is_taker_buy = buy;
+    leg.collateral_asset = ASSET;
+    request.legs.push_back(leg);
+  }
+  Output out = rysk.run(rysk.v2_request_args(request));
+  CHECK_MSG(out.exit_code == 0, out.err);
+  auto sent = Json::parse(trim(out.out));
+  CHECK(sent && (*sent)["method"].as_string() == std::string("request"));
+  CHECK(sent && (*sent)["params"]["legs"].size() == 2);
+
+  out = rysk.run(rysk.v2_quote_args("rfq-1", rfq, MAKER, "15000000000000000000", "42", 1767139500));
+  CHECK_MSG(out.exit_code == 0, out.err);
+  auto q = Json::parse(trim(out.out));
+  if (!q) return CHECK_MSG(false, out.out);
+  CHECK((*q)["id"].as_string() == std::string("rfq-1"));
+  CHECK((*q)["params"]["premiumAsset"].as_string() == asset);
+  CHECK((*q)["params"]["legs"] == *Json::parse(legs));
+  CHECK_MSG(is_sig((*q)["params"]["signature"]), out.out);
+
+  FakeApi api(FakeApi::json_ok(R"({"gasFee":"1000"})"));
+  out = rysk.run(rysk.v2_confirm_args((*q)["params"].dump(), "7", api.url()));
+  CHECK_MSG(out.exit_code == 0, out.err);
+  auto c = Json::parse(trim(out.out));
+  if (!c) return CHECK_MSG(false, out.out);
+  auto calls = api.calls();
+  CHECK(!calls.empty() && calls[0].path == "/api/gas");
+  CHECK((*c)["params"]["gasFee"].as_string() == std::string("1000"));
+  CHECK((*c)["params"]["quoteSignature"] == (*q)["params"]["signature"]);
+  CHECK((*c)["params"]["strike"].as_string() == std::string("300000000000"));
+  CHECK_MSG(is_sig((*c)["params"]["signature"]), out.out);
+}

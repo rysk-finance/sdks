@@ -17,7 +17,7 @@ from typing import Callable, List
 import pytest
 
 from ryskV12.client import Env, Rysk
-from ryskV12.models import Quote, Request, TypedDataDomain, is_request
+from ryskV12.models import Leg, Quote, Request, RequestV2, TypedDataDomain, is_request
 
 CLI = os.environ.get("RYSK_CLI_PATH", "./ryskV12cli")
 # well known test key; its address is the maker below
@@ -386,3 +386,56 @@ def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
     tx = ok(taker, taker.premium_execute_args(str(picked["id"]), nonce(), E2E_URL))
     assert re.fullmatch(r"0x[0-9a-fA-F]{64}", tx)
     assert on_book(second) is None, f"quote {picked['id']} is still live after the trade"
+
+
+RFQ_V2 = {
+    "chainId": 84532,
+    "kind": 2,
+    "underlyingAsset": HANDLER,
+    "strikeAsset": ASSET,
+    "expiry": 1767225600,
+    "quantity": "1000000000000000000",
+    "taker": MAKER,
+    "takerPays": False,
+    "legs": [
+        {"strike": "280000000000", "isPut": True, "isTakerBuy": True, "collateralAsset": ASSET, "collateralAmount": "0"},
+        {"strike": "300000000000", "isPut": True, "isTakerBuy": False, "collateralAsset": ASSET, "collateralAmount": "200000000"},
+    ],
+}
+
+
+def test_v2_the_cli_takes_the_sdks_request_quote_and_confirm(sdk):
+    request = RequestV2(
+        chainId=84532,
+        underlyingAsset=HANDLER,
+        strikeAsset=ASSET,
+        expiry=1767225600,
+        quantity="1000000000000000000",
+        taker=MAKER,
+        legs=[Leg(l["strike"], l["isPut"], l["isTakerBuy"], l["collateralAsset"]) for l in RFQ_V2["legs"]],
+    )
+    code, out, err = run(sdk, sdk.v2_request_args(request))
+    assert code == 0, err
+    sent = json.loads(out)
+    assert sent["method"] == "request" and len(sent["params"]["legs"]) == 2
+
+    code, out, err = run(sdk, sdk.v2_quote_args("rfq-1", RFQ_V2, MAKER, "15000000000000000000", "42", 1767139500))
+    assert code == 0, err
+    q = json.loads(out)
+    assert q["id"] == "rfq-1"
+    assert q["params"]["premiumAsset"] == ASSET
+    assert q["params"]["legs"] == RFQ_V2["legs"]
+    assert re.fullmatch(r"0x[0-9a-f]{130}", q["params"]["signature"])
+
+    api = FakeApi(json_ok(b'{"gasFee":"1000"}'))
+    try:
+        code, out, err = run(sdk, sdk.v2_confirm_args(q["params"], "7", api.url))
+        assert code == 0, err
+        c = json.loads(out)["params"]
+        assert api.seen[0]["path"] == "/api/gas"
+        assert c["gasFee"] == "1000"
+        assert c["quoteSignature"] == q["params"]["signature"]
+        assert c["strike"] == "300000000000"
+        assert re.fullmatch(r"0x[0-9a-f]{130}", c["signature"])
+    finally:
+        api.close()

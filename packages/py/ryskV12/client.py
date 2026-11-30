@@ -8,9 +8,9 @@ from subprocess import PIPE, Popen
 import sys
 import json
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
-from .models import Quote, Transfer
+from .models import Quote, RequestV2, Transfer
 
 
 RELEASES_URL = "https://github.com/rysk-finance/sdks/releases"
@@ -41,7 +41,7 @@ class Rysk:
     _env: Env
     _cli_path: str
     _private_key: str
-    _min_sdk_version: str = "5.3.0"
+    _min_sdk_version: str = "5.4.0"
 
     def __init__(
         self,
@@ -381,6 +381,69 @@ class Rysk:
             base.append("--is_put")
         if quote.isTakerBuy:
             base.append("--is_taker_buy")
+        return base
+
+    def v2_request_args(self, request: RequestV2):
+        """Taker, v2: opens a strategy rfq on the taker endpoint. The answer,
+        under id `request`, is the winning quote."""
+        legs = [{k: v for k, v in asdict(leg).items() if v is not None} for leg in request.legs]
+        base = [
+            "v2",
+            "request",
+            "--chain_id",
+            str(request.chainId),
+            "--underlying",
+            request.underlyingAsset,
+            "--strike_asset",
+            request.strikeAsset,
+            "--expiry",
+            str(request.expiry),
+            "--quantity",
+            request.quantity,
+            "--taker",
+            request.taker,
+            "--legs",
+            json.dumps(legs),
+        ]
+        if request.takerPays:
+            base.append("--taker_pays")
+        return base
+
+    def v2_quote_args(
+        self,
+        rfq_id: str,
+        rfq: Union[str, Dict[str, Any]],
+        maker: str,
+        price: str,
+        nonce: str,
+        valid_until: int,
+    ):
+        """Maker, v2: bids on a strategy rfq. `rfq` is the broadcast's
+        `result`, as received; the CLI signs its legs verbatim."""
+        return [
+            "v2",
+            "quote",
+            "--rfq_id",
+            rfq_id,
+            "--rfq",
+            rfq if isinstance(rfq, str) else json.dumps(rfq),
+            "--maker",
+            maker,
+            "--price",
+            price,
+            "--nonce",
+            nonce,
+            "--valid_until",
+            str(valid_until),
+        ]
+
+    def v2_confirm_args(self, quote: Union[str, Dict[str, Any]], nonce: str, api_url: Optional[str] = None):
+        """Taker, v2: takes the quote a strategy rfq won, as the request's
+        answer carried it. `api_url`, for the gas fee, defaults to the
+        connect's host."""
+        base = ["v2", "confirm", "--quote", quote if isinstance(quote, str) else json.dumps(quote), "--nonce", nonce]
+        if api_url:
+            base += ["--api_url", api_url]
         return base
 
     def _domain_args(self, quote: Quote, premium: bool = False) -> List[str]:

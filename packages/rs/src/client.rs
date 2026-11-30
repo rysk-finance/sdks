@@ -2,13 +2,13 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 
 use crate::error::Error;
-use crate::models::{Quote, Transfer, TypedDataDomain};
+use crate::models::{Quote, RequestV2, Transfer, TypedDataDomain};
 
 pub const RELEASES_URL: &str = "https://github.com/rysk-finance/sdks/releases";
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks'
 /// `_minSdkVersion` / `_min_sdk_version`.
-const MIN_CLI_VERSION: (u64, u64, u64) = (5, 3, 0);
+const MIN_CLI_VERSION: (u64, u64, u64) = (5, 4, 0);
 
 const DEFAULT_CLI_PATH: &str = "./ryskV12";
 
@@ -334,6 +334,59 @@ impl Rysk {
         Ok(args)
     }
 
+    // ------------------------------------------------------------ v2 strategies
+
+    /// Taker, v2: opens a strategy rfq on the taker endpoint. The answer, under
+    /// id `request`, is the winning quote.
+    pub fn v2_request_args(&self, request: &RequestV2) -> Result<Vec<String>, Error> {
+        let mut args = vec!["v2".to_string(), "request".to_string()];
+        pair(&mut args, "--chain_id", request.chain_id.to_string());
+        pair(&mut args, "--underlying", &request.underlying_asset);
+        pair(&mut args, "--strike_asset", &request.strike_asset);
+        pair(&mut args, "--expiry", request.expiry.to_string());
+        pair(&mut args, "--quantity", &request.quantity);
+        pair(&mut args, "--taker", &request.taker);
+        pair(&mut args, "--legs", serde_json::to_string(&request.legs)?);
+        if request.taker_pays {
+            args.push("--taker_pays".into());
+        }
+        Ok(args)
+    }
+
+    /// Maker, v2: bids on a strategy rfq. `rfq` is the broadcast's `result`
+    /// json, as received; the cli signs its legs verbatim.
+    pub fn v2_quote_args(
+        &self,
+        rfq_id: &str,
+        rfq: &str,
+        maker: &str,
+        price: &str,
+        nonce: &str,
+        valid_until: i64,
+    ) -> Vec<String> {
+        let mut args = vec!["v2".to_string(), "quote".to_string()];
+        pair(&mut args, "--rfq_id", rfq_id);
+        pair(&mut args, "--rfq", rfq);
+        pair(&mut args, "--maker", maker);
+        pair(&mut args, "--price", price);
+        pair(&mut args, "--nonce", nonce);
+        pair(&mut args, "--valid_until", valid_until.to_string());
+        args
+    }
+
+    /// Taker, v2: takes the quote a strategy rfq won, as the request's answer
+    /// carried it (json). `api_url`, for the gas fee, defaults to the connect's
+    /// host.
+    pub fn v2_confirm_args(&self, quote: &str, nonce: &str, api_url: Option<&str>) -> Vec<String> {
+        let mut args = vec!["v2".to_string(), "confirm".to_string()];
+        pair(&mut args, "--quote", quote);
+        pair(&mut args, "--nonce", nonce);
+        if let Some(url) = api_url.filter(|u| !u.is_empty()) {
+            pair(&mut args, "--api_url", url);
+        }
+        args
+    }
+
     // ------------------------------------------------------------ premium rfq
 
     /// Opts an otoken in or out of redemption at expiry. Send it into a running
@@ -634,6 +687,7 @@ mod tests {
     fn version_ordering_is_numeric_not_lexical() {
         assert!(parse_version("4.10.0") > parse_version("4.9.0"));
         assert!(parse_version("4.9.9") < Some(MIN_CLI_VERSION));
-        assert!(parse_version("5.3.0") >= Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.3.0") < Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.4.0") >= Some(MIN_CLI_VERSION));
     }
 }

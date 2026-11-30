@@ -48,6 +48,8 @@ var channelApp = &Command{
 		balancesAction, positionsAction, quoteAction, transferAction, willRedeemAction,
 		// taker
 		inventoryAction, requestAction, confirmAction,
+		// strategies
+		v2Action,
 	},
 }
 
@@ -124,8 +126,11 @@ func printLine(msg []byte) {
 }
 
 // commandID is the id the server answers a command under: the rfq for a quote,
-// the method otherwise.
+// the method otherwise, which for a v2 command is the one after "v2".
 func commandID(args []string) string {
+	if args[0] == "v2" && len(args) > 1 {
+		args = args[1:]
+	}
 	for i, arg := range args {
 		name, value, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
 		if name != "rfq_id" {

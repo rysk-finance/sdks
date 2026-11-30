@@ -7,8 +7,10 @@ from ryskV12.client import Env, Rysk, _parse_version
 from ryskV12.models import (
     ErrorData,
     JSONRPCResponse,
+    Leg,
     Quote,
     Request,
+    RequestV2,
     Transfer,
     TypedDataDomain,
     is_error_data,
@@ -408,3 +410,53 @@ def test_premium_trades_filters_only_when_given(sdk):
     assert sdk.premium_trades_args(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x") == [
         "premium", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
     ]
+
+
+LEGS = [
+    Leg(strike="300000000000", isPut=True, isTakerBuy=False, collateralAsset=ASSET),
+    Leg(strike="280000000000", isPut=True, isTakerBuy=True, collateralAsset=ASSET),
+]
+
+
+def request_v2(**overrides) -> RequestV2:
+    fields = dict(
+        chainId=84532,
+        underlyingAsset=HANDLER,
+        strikeAsset=ASSET,
+        expiry=1767225600,
+        quantity="1000000000000000000",
+        taker=MAKER,
+        legs=LEGS,
+    )
+    fields.update(overrides)
+    return RequestV2(**fields)
+
+
+def test_v2_request_spells_the_cli_flags_and_carries_the_legs_as_json(sdk):
+    args = sdk.v2_request_args(request_v2())
+    assert args[:2] == ["v2", "request"]
+    assert flag_value(args, "--underlying") == HANDLER
+    assert flag_value(args, "--strike_asset") == ASSET
+    # an unset collateralAmount is left for the server, not sent as null
+    assert json.loads(flag_value(args, "--legs")) == [
+        {"strike": "300000000000", "isPut": True, "isTakerBuy": False, "collateralAsset": ASSET},
+        {"strike": "280000000000", "isPut": True, "isTakerBuy": True, "collateralAsset": ASSET},
+    ]
+    assert "--taker_pays" not in args
+    assert "--taker_pays" in sdk.v2_request_args(request_v2(takerPays=True))
+
+
+def test_v2_quote_and_confirm_pass_json_through(sdk):
+    rfq = {"chainId": 84532, "legs": []}
+    from_dict = sdk.v2_quote_args("rfq-1", rfq, MAKER, "1", "42", 1767139500)
+    assert from_dict == sdk.v2_quote_args("rfq-1", json.dumps(rfq), MAKER, "1", "42", 1767139500)
+    assert from_dict[:4] == ["v2", "quote", "--rfq_id", "rfq-1"]
+    assert flag_value(from_dict, "--valid_until") == "1767139500"
+
+    confirm = sdk.v2_confirm_args({"signature": "0x1"}, "7")
+    assert confirm == ["v2", "confirm", "--quote", '{"signature": "0x1"}', "--nonce", "7"]
+    assert flag_value(sdk.v2_confirm_args("{}", "7", "http://api"), "--api_url") == "http://api"
+
+    for args in (from_dict, confirm, sdk.v2_request_args(request_v2())):
+        assert "test-key" not in args
+        assert "" not in args

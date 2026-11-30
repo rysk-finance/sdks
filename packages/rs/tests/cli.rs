@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ryskv12::{Env, Quote, Request, Rysk, TypedDataDomain};
+use ryskv12::{Env, Leg, Quote, Request, RequestV2, Rysk, TypedDataDomain};
 
 /// well known test key; its address is the maker below
 const PK: &str = "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
@@ -529,4 +529,71 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
         None,
         "quote {picked} is still live after the trade"
     );
+}
+
+#[test]
+fn v2_the_cli_takes_the_sdks_request_quote_and_confirm() {
+    let sdk = sdk_or_skip!();
+    let rfq = serde_json::json!({
+        "chainId": 84532, "kind": 2, "underlyingAsset": HANDLER, "strikeAsset": ASSET,
+        "expiry": 1767225600u64, "quantity": "1000000000000000000", "taker": MAKER, "takerPays": false,
+        "legs": [
+            {"strike": "280000000000", "isPut": true, "isTakerBuy": true, "collateralAsset": ASSET, "collateralAmount": "0"},
+            {"strike": "300000000000", "isPut": true, "isTakerBuy": false, "collateralAsset": ASSET, "collateralAmount": "200000000"},
+        ],
+    });
+    let is_sig = |s: &serde_json::Value| {
+        let s = s.as_str().unwrap_or("");
+        s.len() == 132 && s.starts_with("0x") && s[2..].chars().all(|c| c.is_ascii_hexdigit())
+    };
+
+    let request = RequestV2 {
+        chain_id: 84532,
+        underlying_asset: HANDLER.into(),
+        strike_asset: ASSET.into(),
+        expiry: 1767225600,
+        quantity: "1000000000000000000".into(),
+        taker: MAKER.into(),
+        taker_pays: false,
+        legs: serde_json::from_value::<Vec<Leg>>(rfq["legs"].clone())
+            .unwrap()
+            .into_iter()
+            .map(|l| Leg {
+                collateral_amount: None,
+                ..l
+            })
+            .collect(),
+    };
+    let (code, stdout, stderr) = run(&sdk, &sdk.v2_request_args(&request).unwrap());
+    assert_eq!(code, 0, "{stderr}");
+    let sent: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(sent["method"], "request");
+    assert_eq!(sent["params"]["legs"].as_array().unwrap().len(), 2);
+
+    let args = sdk.v2_quote_args(
+        "rfq-1",
+        &rfq.to_string(),
+        MAKER,
+        "15000000000000000000",
+        "42",
+        1767139500,
+    );
+    let (code, stdout, stderr) = run(&sdk, &args);
+    assert_eq!(code, 0, "{stderr}");
+    let q: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(q["id"], "rfq-1");
+    assert_eq!(q["params"]["premiumAsset"], ASSET);
+    assert_eq!(q["params"]["legs"], rfq["legs"]);
+    assert!(is_sig(&q["params"]["signature"]), "{stdout}");
+
+    let api = FakeApi::json_ok(r#"{"gasFee":"1000"}"#);
+    let args = sdk.v2_confirm_args(&q["params"].to_string(), "7", Some(&api.url));
+    let (code, stdout, stderr) = run(&sdk, &args);
+    assert_eq!(code, 0, "{stderr}");
+    let c: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(api.calls()[0].path, "/api/gas");
+    assert_eq!(c["params"]["gasFee"], "1000");
+    assert_eq!(c["params"]["quoteSignature"], q["params"]["signature"]);
+    assert_eq!(c["params"]["strike"], "300000000000");
+    assert!(is_sig(&c["params"]["signature"]), "{stdout}");
 }

@@ -25,6 +25,7 @@ var app = &Command{
 		transferAction,
 		versionAction,
 		willRedeemAction,
+		v2Action,
 	},
 }
 

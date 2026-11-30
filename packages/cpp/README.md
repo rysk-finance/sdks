@@ -150,6 +150,20 @@ required field, or one of the wrong type. That is what the `is_request` style
 predicates in the other sdks are for; here the accessors simply refuse to
 coerce, so `1` never passes as `"1"`.
 
+## Strategies (v2)
+
+Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
+same sockets. Needs CLI 5.4.0 or newer. `v2_quote_args` and `v2_confirm_args` take
+the rfq and the winning quote as json, as received, so their legs are signed
+verbatim; `v2_request_args` takes a `RequestV2` of `Leg`s (`taker_pays` on a debit
+spread).
+
+```cpp
+maker.send(sdk.v2_quote_args(res->id, res->result->dump(), maker_address, "15000000000000000000", nonce, valid_until));
+taker.send(sdk.v2_request_args(request));
+taker.send(sdk.v2_confirm_args(winning_quote_json, nonce));
+```
+
 ## Nonces
 
 A nonce is spent once per address, and the api keys them on (address, nonce)

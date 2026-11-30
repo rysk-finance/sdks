@@ -25,7 +25,7 @@ const char* const kReleasesUrl = "https://github.com/rysk-finance/sdks/releases"
 namespace {
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks.
-constexpr std::array<int, 3> kMinCliVersion{5, 3, 0};
+constexpr std::array<int, 3> kMinCliVersion{5, 4, 0};
 
 void pair(std::vector<std::string>& args, const char* flag, std::string value) {
   args.emplace_back(flag);
@@ -190,6 +190,44 @@ std::vector<std::string> Rysk::quote_args(const std::string& rfq_id, const Quote
   for (std::string& flag : domain_args(quote, false)) args.push_back(std::move(flag));
   if (quote.is_put) args.emplace_back("--is_put");
   if (quote.is_taker_buy) args.emplace_back("--is_taker_buy");
+  return args;
+}
+
+std::vector<std::string> Rysk::v2_request_args(const RequestV2& request) const {
+  std::vector<std::string> args{"v2", "request"};
+  pair(args, "--chain_id", std::to_string(request.chain_id));
+  pair(args, "--underlying", request.underlying_asset);
+  pair(args, "--strike_asset", request.strike_asset);
+  pair(args, "--expiry", std::to_string(request.expiry));
+  pair(args, "--quantity", request.quantity);
+  pair(args, "--taker", request.taker);
+  Json::Array legs;
+  for (const Leg& leg : request.legs) legs.push_back(leg.to_json());
+  pair(args, "--legs", Json(std::move(legs)).dump());
+  if (request.taker_pays) args.emplace_back("--taker_pays");
+  return args;
+}
+
+std::vector<std::string> Rysk::v2_quote_args(const std::string& rfq_id, const std::string& rfq,
+                                             const std::string& maker, const std::string& price,
+                                             const std::string& nonce,
+                                             std::int64_t valid_until) const {
+  std::vector<std::string> args{"v2", "quote"};
+  pair(args, "--rfq_id", rfq_id);
+  pair(args, "--rfq", rfq);
+  pair(args, "--maker", maker);
+  pair(args, "--price", price);
+  pair(args, "--nonce", nonce);
+  pair(args, "--valid_until", std::to_string(valid_until));
+  return args;
+}
+
+std::vector<std::string> Rysk::v2_confirm_args(const std::string& quote, const std::string& nonce,
+                                               std::optional<std::string> api_url) const {
+  std::vector<std::string> args{"v2", "confirm"};
+  pair(args, "--quote", quote);
+  pair(args, "--nonce", nonce);
+  if (set(api_url)) pair(args, "--api_url", *api_url);
   return args;
 }
 

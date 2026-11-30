@@ -1,7 +1,7 @@
 //! Mirrors the typescript and python arg-builder suites: the three sdks have to
 //! spell the cli's flags the same way, so these assert the same things.
 
-use ryskv12::{Env, NonceCounter, Quote, Rysk, Transfer, TypedDataDomain};
+use ryskv12::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Transfer, TypedDataDomain};
 
 const MAKER: &str = "0x1000000000000000000000000000000000000001";
 const HANDLER: &str = "0x2000000000000000000000000000000000000002";
@@ -553,4 +553,76 @@ fn premium_trades_filters_only_when_given() {
             "http://x"
         ]
     );
+}
+
+// ------------------------------------------------------------- v2 strategies
+
+fn leg(strike: &str, is_taker_buy: bool) -> Leg {
+    Leg {
+        strike: strike.into(),
+        is_put: true,
+        is_taker_buy,
+        collateral_asset: ASSET.into(),
+        collateral_amount: None,
+    }
+}
+
+fn request_v2() -> RequestV2 {
+    RequestV2 {
+        chain_id: 84532,
+        underlying_asset: HANDLER.into(),
+        strike_asset: ASSET.into(),
+        expiry: 1767225600,
+        quantity: "1000000000000000000".into(),
+        taker: MAKER.into(),
+        taker_pays: false,
+        legs: vec![leg("300000000000", false), leg("280000000000", true)],
+    }
+}
+
+#[test]
+fn v2_request_spells_the_cli_flags_and_carries_the_legs_as_json() {
+    let args = sdk().v2_request_args(&request_v2()).unwrap();
+    assert_eq!(&args[..2], ["v2", "request"]);
+    assert_eq!(flag_value(&args, "--underlying"), HANDLER);
+    assert_eq!(flag_value(&args, "--strike_asset"), ASSET);
+    // an unset collateralAmount is left for the server, not sent as null
+    let legs: serde_json::Value = serde_json::from_str(flag_value(&args, "--legs")).unwrap();
+    assert_eq!(
+        legs,
+        serde_json::json!([
+            {"strike": "300000000000", "isPut": true, "isTakerBuy": false, "collateralAsset": ASSET},
+            {"strike": "280000000000", "isPut": true, "isTakerBuy": true, "collateralAsset": ASSET},
+        ])
+    );
+    assert!(!has(&args, "--taker_pays"));
+    let debit = RequestV2 {
+        taker_pays: true,
+        ..request_v2()
+    };
+    assert!(has(&sdk().v2_request_args(&debit).unwrap(), "--taker_pays"));
+}
+
+#[test]
+fn v2_quote_and_confirm_pass_json_through() {
+    let rysk = sdk();
+    let quote = rysk.v2_quote_args("rfq-1", "{}", MAKER, "1", "42", 1767139500);
+    assert_eq!(&quote[..4], ["v2", "quote", "--rfq_id", "rfq-1"]);
+    assert_eq!(flag_value(&quote, "--rfq"), "{}");
+    assert_eq!(flag_value(&quote, "--valid_until"), "1767139500");
+
+    let confirm = rysk.v2_confirm_args("{}", "7", None);
+    assert_eq!(confirm, ["v2", "confirm", "--quote", "{}", "--nonce", "7"]);
+    assert_eq!(
+        flag_value(
+            &rysk.v2_confirm_args("{}", "7", Some("http://api")),
+            "--api_url"
+        ),
+        "http://api"
+    );
+
+    for args in [quote, confirm, rysk.v2_request_args(&request_v2()).unwrap()] {
+        assert!(!has(&args, KEY), "{} leaks the key", args[1]);
+        assert!(!has(&args, ""), "{} emits an empty arg", args[1]);
+    }
 }

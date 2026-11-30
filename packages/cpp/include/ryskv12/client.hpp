@@ -108,6 +108,21 @@ class Rysk {
   /// Throws Error when the quote's domain is one the cli could not sign.
   std::vector<std::string> quote_args(const std::string& rfq_id, const Quote& quote) const;
 
+  /// Taker, v2: opens a strategy rfq on the taker endpoint. The answer, under
+  /// id `request`, is the winning quote.
+  std::vector<std::string> v2_request_args(const RequestV2& request) const;
+  /// Maker, v2: bids on a strategy rfq. `rfq` is the broadcast's `result`
+  /// json, as received; the cli signs its legs verbatim.
+  std::vector<std::string> v2_quote_args(const std::string& rfq_id, const std::string& rfq,
+                                         const std::string& maker, const std::string& price,
+                                         const std::string& nonce,
+                                         std::int64_t valid_until) const;
+  /// Taker, v2: takes the quote a strategy rfq won (json), as the request's
+  /// answer carried it. `api_url`, for the gas fee, defaults to the connect's host.
+  std::vector<std::string> v2_confirm_args(
+      const std::string& quote, const std::string& nonce,
+      std::optional<std::string> api_url = std::nullopt) const;
+
   /// Opts an otoken in or out of redemption at expiry. Send it into a running
   /// `connect` on the maker endpoint.
   std::vector<std::string> will_redeem_args(std::int64_t chain_id, const std::string& account,

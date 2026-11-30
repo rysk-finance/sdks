@@ -339,3 +339,48 @@ test("premium trades filters only when given", () => {
     "premium", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
   ]);
 });
+
+const LEGS = [
+  { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: ASSET },
+  { strike: "280000000000", isPut: true, isTakerBuy: true, collateralAsset: ASSET },
+];
+
+const requestV2 = (extra = {}) => ({
+  chainId: 84532,
+  underlyingAsset: HANDLER,
+  strikeAsset: ASSET,
+  expiry: 1767225600,
+  quantity: "1000000000000000000",
+  taker: MAKER,
+  legs: LEGS,
+  ...extra,
+});
+
+test("v2 request spells the cli's flags and carries the legs as json", () => {
+  const args = sdk().v2RequestArgs(requestV2());
+  assert.deepEqual(args.slice(0, 2), ["v2", "request"]);
+  assert.equal(flagValue(args, "--underlying"), HANDLER);
+  assert.equal(flagValue(args, "--strike_asset"), ASSET);
+  assert.deepEqual(JSON.parse(flagValue(args, "--legs")), LEGS);
+  assert.ok(!args.includes("--taker_pays"));
+  assert.ok(sdk().v2RequestArgs(requestV2({ takerPays: true })).includes("--taker_pays"));
+});
+
+test("v2 quote and confirm pass json through, as a string or an object", () => {
+  const rfq = { chainId: 84532, legs: LEGS };
+  const rysk = sdk();
+  const fromObject = rysk.v2QuoteArgs("rfq-1", rfq, MAKER, "1", "42", 1767139500);
+  const fromString = rysk.v2QuoteArgs("rfq-1", JSON.stringify(rfq), MAKER, "1", "42", 1767139500);
+  assert.deepEqual(fromObject, fromString);
+  assert.deepEqual(fromObject.slice(0, 4), ["v2", "quote", "--rfq_id", "rfq-1"]);
+  assert.equal(flagValue(fromObject, "--valid_until"), "1767139500");
+
+  const confirm = rysk.v2ConfirmArgs({ signature: "0x1" }, "7");
+  assert.deepEqual(confirm, ["v2", "confirm", "--quote", '{"signature":"0x1"}', "--nonce", "7"]);
+  assert.equal(flagValue(rysk.v2ConfirmArgs("{}", "7", "http://api"), "--api_url"), "http://api");
+
+  for (const args of [fromObject, confirm, rysk.v2RequestArgs(requestV2())]) {
+    assert.ok(!args.includes("test-key"), `${args[1]} leaks the key`);
+    assert.ok(!args.includes(""), `${args[1]} emits an empty arg`);
+  }
+});
