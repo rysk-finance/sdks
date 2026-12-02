@@ -331,7 +331,7 @@ func selectQuote(t *testing.T, apiURL string, requestID string, nonce string) e2
 	return e2eQuote{}
 }
 
-// takeTrade is the taker accepting the quote: `premium execute` signs a
+// takeTrade is the taker accepting the quote: `v8 execute` signs a
 // confirmation embedding it and posts it to /api/execute, whose operator sends
 // it to the option handler. It returns the transaction hash.
 func takeTrade(t *testing.T, apiURL string, takerKey string, quote e2eQuote) string {

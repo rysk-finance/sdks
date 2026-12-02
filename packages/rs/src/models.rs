@@ -114,7 +114,7 @@ pub struct Quote {
     pub domain: Option<TypedDataDomain>,
 }
 
-/// One option of a v2 strategy. The server sets `collateral_amount` and the leg
+/// One option of a turbo strategy. The server sets `collateral_amount` and the leg
 /// order.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -128,7 +128,7 @@ pub struct Leg {
     pub collateral_amount: Option<String>,
 }
 
-/// A v2 strategy rfq, as a taker opens it.
+/// A turbo strategy rfq, as a taker opens it.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestV2 {

@@ -80,7 +80,7 @@ struct Quote {
   Json to_json() const;
 };
 
-/// One option of a v2 strategy. The server sets `collateral_amount` and the
+/// One option of a turbo strategy. The server sets `collateral_amount` and the
 /// leg order.
 struct Leg {
   std::string strike;  ///< 1e8
@@ -92,7 +92,7 @@ struct Leg {
   Json to_json() const;
 };
 
-/// A v2 strategy rfq, as a taker opens it.
+/// A turbo strategy rfq, as a taker opens it.
 struct RequestV2 {
   std::int64_t chain_id = 0;
   std::string underlying_asset;

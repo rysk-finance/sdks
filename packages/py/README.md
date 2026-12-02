@@ -1,6 +1,6 @@
 # Rysk V12 Python SDK
 
-Python wrapper for ryskV12 cli
+Python wrapper for rysk cli
 
 Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/premium.md).
 
@@ -11,8 +11,8 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
     ```bash
     poetry add ryskV12
     ```
-3.  **Get the `ryskV12` CLI:** call `Rysk(...).setup()` (see below), or download the newest `cli-v*`
-    release from https://github.com/rysk-finance/sdks/releases into your project as `ryskV12`.
+3.  **Get the `rysk` CLI:** call `Rysk(...).setup()` (see below), or download the newest `cli-v*`
+    release from https://github.com/rysk-finance/sdks/releases into your project as `rysk`.
 
 ## Run
 
@@ -29,7 +29,7 @@ contain it. If you spawn the CLI yourself, set that variable too, or the CLI wil
 from ryskV12.client import Rysk, Env
 
 private_key = "YOUR_PRIVATE_KEY"
-rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, v12_cli_path="./ryskV12")
+rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, cli_path="./rysk")
 
 # strict_version raises instead of warning when the cli is older than this sdk
 rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, strict_version=True)
@@ -176,7 +176,7 @@ rysk_sdk.send(maker, rysk_sdk.quote_args(request_id, quote_details))
 always comes from the quote, so a domain for another chain - or one carrying a
 `salt` - raises instead of being signed against the wrong domain.
 
-### Strategies (v2)
+### Strategies (turbo)
 
 Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
 same sockets. Needs CLI 5.4.0 or newer.
@@ -185,16 +185,16 @@ same sockets. Needs CLI 5.4.0 or newer.
 from ryskV12.models import Leg, RequestV2
 
 # maker, on "maker": rfq is the /rfqs/<asset> broadcast's result, signed verbatim
-rysk_sdk.send(maker, rysk_sdk.v2_quote_args(rfq_id, rfq, maker_address, "15000000000000000000", nonce, valid_until))
+rysk_sdk.send(maker, rysk_sdk.turbo_quote_args(rfq_id, rfq, maker_address, "15000000000000000000", nonce, valid_until))
 
 # taker, on "taker"
-rysk_sdk.send(taker, rysk_sdk.v2_request_args(RequestV2(
+rysk_sdk.send(taker, rysk_sdk.turbo_request_args(RequestV2(
     chainId=999, underlyingAsset="0x...", strikeAsset="0x...", expiry=expiry,
     quantity="1000000000000000000", taker="0x...",
     legs=[Leg("300000000000", True, False, "0x..."), Leg("280000000000", True, True, "0x...")],
     # takerPays=True on a debit spread
 )))
-rysk_sdk.send(taker, rysk_sdk.v2_confirm_args(winning_quote, nonce))  # the request's answer, as received
+rysk_sdk.send(taker, rysk_sdk.turbo_confirm_args(winning_quote, nonce))  # the request's answer, as received
 ```
 
 ### Premium RFQ (maker)
@@ -207,7 +207,7 @@ it for a local or staging api.
 from dataclasses import replace
 
 # requests this maker may quote, each with the domain to sign against
-proc = rysk_sdk.execute(rysk_sdk.premium_requests_args(maker))
+proc = rysk_sdk.execute(rysk_sdk.v8_requests_args(maker))
 
 # sign and post quotes: one or a whole strip, in one api call
 quote = replace(
@@ -219,14 +219,14 @@ quote = replace(
     domain=request.typeDataDomain,       # the pool's option handler
 )
 with open("batch.json", "w") as f:
-    f.write(rysk_sdk.premium_quote_batch([(request.id, quote)]))
-proc = rysk_sdk.execute(rysk_sdk.premium_quote_batch_args("batch.json"))
+    f.write(rysk_sdk.v8_quote_batch([(request.id, quote)]))
+proc = rysk_sdk.execute(rysk_sdk.v8_quote_batch_args("batch.json"))
 
 # your live quotes (the only source of quote ids), one quote, and a cancel
-rysk_sdk.execute(rysk_sdk.premium_quotes_args(maker))
-rysk_sdk.execute(rysk_sdk.premium_quote_status_args(quote_id))
-rysk_sdk.execute(rysk_sdk.premium_trades_args(maker))  # settled fills, newest first
-rysk_sdk.execute(rysk_sdk.premium_cancel_args(quote_id, chain_id, "43"))
+rysk_sdk.execute(rysk_sdk.v8_quotes_args(maker))
+rysk_sdk.execute(rysk_sdk.v8_quote_status_args(quote_id))
+rysk_sdk.execute(rysk_sdk.v8_trades_args(maker))  # settled fills, newest first
+rysk_sdk.execute(rysk_sdk.v8_cancel_args(quote_id, chain_id, "43"))
 ```
 
 Terms have to be the request's — the api rebuilds the signed message from the stored request, so an
@@ -245,19 +245,19 @@ single persisted counter.
 A request's taker is a pool; the SDK's key has to be one of the pool's on chain RFQ signers.
 
 ```python
-rysk_sdk.execute(rysk_sdk.premium_pools_args())
+rysk_sdk.execute(rysk_sdk.v8_pools_args())
 
 # a json array of requests as the api takes them; answers with no body
 with open("requests.json", "w") as f:
     json.dump([request], f)
-rysk_sdk.execute(rysk_sdk.premium_request_args("requests.json", chain_id, "44"))
+rysk_sdk.execute(rysk_sdk.v8_request_args("requests.json", chain_id, "44"))
 
-rysk_sdk.execute(rysk_sdk.premium_taker_requests_args(pool))         # the pool's live requests
-rysk_sdk.execute(rysk_sdk.premium_request_quotes_args(request_id))   # the quotes on one
-rysk_sdk.execute(rysk_sdk.premium_cancel_request_args(request_id, chain_id, "45"))
+rysk_sdk.execute(rysk_sdk.v8_taker_requests_args(pool))         # the pool's live requests
+rysk_sdk.execute(rysk_sdk.v8_request_quotes_args(request_id))   # the quotes on one
+rysk_sdk.execute(rysk_sdk.v8_cancel_request_args(request_id, chain_id, "45"))
 
 # take a quote: prints the settling transaction's hash
-rysk_sdk.execute(rysk_sdk.premium_execute_args(quote_id, "46"))
+rysk_sdk.execute(rysk_sdk.v8_execute_args(quote_id, "46"))
 ```
 
 See the CLI README for the request fields; note a request's `validUntil` is in **milliseconds**.

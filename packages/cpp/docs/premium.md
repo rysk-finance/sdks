@@ -64,7 +64,7 @@ The taker is a pool. Build the request from the pool's own fields
 
 ```cpp
 Json pool;
-for (const Json& p : as_list(taker, taker.premium_pools_args(URL)))
+for (const Json& p : as_list(taker, taker.v8_pools_args(URL)))
   if (lower(text(p["address"])) == POOL) pool = p;
 std::int64_t chain_id = pool["chainId"].as_int().value_or(0);
 
@@ -86,11 +86,11 @@ Json::Object request{
 };
 std::ofstream("requests.json") << Json(Json::Array{Json(std::move(request))}).dump();
 
-ok(taker, taker.premium_request_args("requests.json", chain_id, nonces.next(), URL));
+ok(taker, taker.v8_request_args("requests.json", chain_id, nonces.next(), URL));
 ```
 
 It answers with no body. Find the request's id through
-`premium_taker_requests_args(text(pool["address"]), URL)`.
+`v8_taker_requests_args(text(pool["address"]), URL)`.
 
 ## 2. Maker: find requests
 
@@ -98,7 +98,7 @@ Poll; the api pushes nothing, and allows 30 requests a second per ip.
 
 ```cpp
 std::vector<Request> requests;
-for (const Json& r : as_list(maker, maker.premium_requests_args(MAKER, URL)))
+for (const Json& r : as_list(maker, maker.v8_requests_args(MAKER, URL)))
   if (auto parsed = Request::from_json(r)) requests.push_back(*parsed);  // nullopt: not a request
 ```
 
@@ -131,22 +131,22 @@ Quote quote_for(const Request& r) {
 
 std::vector<std::pair<std::string, Quote>> batch;
 for (const Request& r : requests) batch.emplace_back(r.id.value_or(""), quote_for(r));
-std::ofstream("quotes.json") << maker.premium_quote_batch(batch);
-ok(maker, maker.premium_quote_batch_args("quotes.json", URL));
+std::ofstream("quotes.json") << maker.v8_quote_batch(batch);
+ok(maker, maker.v8_quote_batch_args("quotes.json", URL));
 ```
 
-`premium_quote_batch` throws `ryskv12::Error` on a domain the CLI could not
+`v8_quote_batch` throws `ryskv12::Error` on a domain the CLI could not
 sign (a `salt`, another chain) before anything is written. The post returns no
 ids: match your live quotes on nonce.
 
 ```cpp
 std::string quote_id;
-for (const Json& q : as_list(maker, maker.premium_quotes_args(MAKER, URL)))
+for (const Json& q : as_list(maker, maker.v8_quotes_args(MAKER, URL)))
   if (text(q["nonce"]) == batch[0].second.nonce) quote_id = text(q["id"]);
 
-ok(maker, maker.premium_quote_status_args(quote_id, URL));
-ok(maker, maker.premium_trades_args(MAKER, CHAIN_ID, std::nullopt, URL));  // settled fills
-ok(maker, maker.premium_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL));
+ok(maker, maker.v8_quote_status_args(quote_id, URL));
+ok(maker, maker.v8_trades_args(MAKER, CHAIN_ID, std::nullopt, URL));  // settled fills
+ok(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL));
 ```
 
 A quote lives until taken, cancelled or past `valid_until`; requote inside the
@@ -163,16 +163,16 @@ auto cheaper = [](const Json& a, const Json& b) {
   std::string x = text(a["price"]), y = text(b["price"]);
   return x.size() != y.size() ? x.size() < y.size() : x < y;
 };
-Json::Array quotes = as_list(taker, taker.premium_request_quotes_args(request_id, URL));
+Json::Array quotes = as_list(taker, taker.v8_request_quotes_args(request_id, URL));
 if (quotes.empty()) throw std::runtime_error("no quotes yet");
 const Json& best = *std::max_element(quotes.begin(), quotes.end(), cheaper);
-std::string tx = ok(taker, taker.premium_execute_args(text(best["id"]), nonces.next(), URL));  // tx hash
+std::string tx = ok(taker, taker.v8_execute_args(text(best["id"]), nonces.next(), URL));  // tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```cpp
-ok(taker, taker.premium_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL));
+ok(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL));
 ```
 
 ## Funds

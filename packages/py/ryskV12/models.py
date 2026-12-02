@@ -79,7 +79,7 @@ class Quote:
 
 @dataclass(frozen=True)
 class Leg:
-    """One option of a v2 strategy. The server sets collateralAmount and the
+    """One option of a turbo strategy. The server sets collateralAmount and the
     leg order."""
 
     strike: str  # 1e8
@@ -91,7 +91,7 @@ class Leg:
 
 @dataclass(frozen=True)
 class RequestV2:
-    """A v2 strategy rfq, as a taker opens it."""
+    """A turbo strategy rfq, as a taker opens it."""
 
     chainId: int
     underlyingAsset: str

@@ -20,9 +20,9 @@ This CLI allows you to connect to a WebSocket server, send signed messages for a
 
 2.  **Build the CLI:**
     ```bash
-    go build -o ryskV12
+    go build -o rysk
     ```
-    This will create an executable file named `ryskV12` in the current directory.
+    This will create an executable file named `rysk` in the current directory.
 
     `./build.sh` cross compiles the release set - linux/amd64, linux/arm64,
     darwin/amd64, darwin/arm64 - from any of those hosts, since the CLI needs no
@@ -33,7 +33,7 @@ This CLI allows you to connect to a WebSocket server, send signed messages for a
     SDKs do) is not quarantined, but one saved by a browser is, and macOS will
     refuse it until you clear the flag:
     ```bash
-    xattr -d com.apple.quarantine ryskV12
+    xattr -d com.apple.quarantine rysk
     ```
 
 ## Environment
@@ -41,24 +41,24 @@ This CLI allows you to connect to a WebSocket server, send signed messages for a
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `RYSK_PRIVATE_KEY` | every command that signs | Supplies `--private_key`, so the key stays out of `argv` where `ps` and shell history can see it. The flag still works and takes precedence. |
-| `RYSK_PREMIUM_URL` | `premium` | Supplies `--url`, so a staging or local api is pointed at once instead of on every call. |
+| `RYSK_PREMIUM_URL` | `v8` | Supplies `--url`, so a staging or local api is pointed at once instead of on every call. |
 | `RYSK_URL` | `self-redeem` | Supplies `--url`, the v12 api (`https://v12.rysk.finance` by default). |
 
 ```sh
 export RYSK_PRIVATE_KEY=<hex private key>
-./ryskV12 premium quotes --maker 0x...
+./rysk v8 quotes --maker 0x...
 ```
 
 ## Usage
 
-The `ryskV12` CLI provides the following commands:
+The `rysk` CLI provides the following commands:
 
 ### `approve`
 
 Approves spending of the default strike asset for a given account.
 
 ```bash
-./ryskV12 approve --chain_id <chain_id> --rpc_url <rpc_url> --amount <amount> --private_key <private_key>
+./rysk v12 approve --chain_id <chain_id> --rpc_url <rpc_url> --amount <amount> --private_key <private_key>
 ```
 
 Flags
@@ -78,7 +78,7 @@ Flags
 Retrieves USDC balances for the specified account.
 
 ```json
-["balances", "--account", "<0xabc>"]
+["v12", "balances", "--account", "<0xabc>"]
 ```
 
 Flags
@@ -92,7 +92,7 @@ Flags
 Establishes a WebSocket connection. Every message from the server is printed to stdout, one per line.
 
 ```bash
-./ryskV12 connect --url <websocket_url>
+./rysk v12 connect --url <websocket_url>
 ```
 
 Flags
@@ -101,11 +101,11 @@ Flags
 
 Commands for the connection - `balances`, `positions`, `quote`, `transfer` and `will_redeem` for a maker,
 `inventory`, `request` and `confirm` for a taker - are written to its
-stdin, one json array of args per line, exactly as they would follow `./ryskV12` on the command line.
+stdin, one json array of args per line, exactly as they would follow `./rysk` on the command line.
 They run in order inside the connect process, so nothing is spawned per message:
 
 ```bash
-echo '["balances", "--account", "0xabc"]' | ./ryskV12 connect --url wss://<base_url>/maker
+echo '["v12", "balances", "--account", "0xabc"]' | ./rysk v12 connect --url wss://<base_url>/maker
 ```
 
 A command that fails is reported on stdout as a json-rpc error, under the id the server would have
@@ -126,9 +126,9 @@ Endpoints:
 The v12 taker commands, on a `/taker` connection (see [`docs/v12.md`](../../docs/v12.md) for the flow):
 
 ```json
-["inventory"]
-["request", "--asset", "0x…", "--chain_id", "8453", "--expiry", "<listed expiry>", "--strike", "<listed strike, 1e8>", "--quantity", "<1e18>", "--taker", "<0xtaker>", "--usd", "0x…", "--collateral", "0x…"]
-["confirm", "--quote", "<the request's answer, as json>", "--nonce", "<n>"]
+["v12", "inventory"]
+["v12", "request", "--asset", "0x…", "--chain_id", "8453", "--expiry", "<listed expiry>", "--strike", "<listed strike, 1e8>", "--quantity", "<1e18>", "--taker", "<0xtaker>", "--usd", "0x…", "--collateral", "0x…"]
+["v12", "confirm", "--quote", "<the request's answer, as json>", "--nonce", "<n>"]
 ```
 
 `request` is answered with the auction's winning quote, under id `request`. `confirm` reads the gas fee
@@ -141,7 +141,7 @@ from `/api/gas` on the connect's host (override with `--api_url`), signs the con
 
 Retrieves positions (oToken details) for the specified account
 ```json
-["positions", "--account", "<0xabc>"]
+["v12", "positions", "--account", "<0xabc>"]
 ```
 
 Flags
@@ -199,16 +199,16 @@ quote ... \
 
 ---
 
-### `v2`
+### `turbo`
 
 Strategy RFQs: covered calls, cash-secured puts, and credit and debit spreads, on the same
 `/taker`, `/maker` and `/rfqs/<asset>` sockets and method names as v12. Run them inside a
-`connect`, prefixed with `v2`. Answers and errors carry the same ids as their v12 counterparts.
+`connect`, prefixed with `turbo`. Answers and errors carry the same ids as their v12 counterparts.
 
 ```json
-["v2", "request", "--chain_id", "999", "--underlying", "0x<weth>", "--strike_asset", "0x<usdc>", "--expiry", "<listed expiry>", "--quantity", "<1e18>", "--taker", "<0xtaker>", "--legs", "[{\"strike\":\"300000000000\",\"isPut\":true,\"isTakerBuy\":false,\"collateralAsset\":\"0x<usdc>\"},{\"strike\":\"280000000000\",\"isPut\":true,\"isTakerBuy\":true,\"collateralAsset\":\"0x<usdc>\"}]"]
-["v2", "quote", "--rfq_id", "<rfq id>", "--rfq", "<the rfq broadcast's result, as json>", "--maker", "<0xmaker>", "--price", "<1e18 per unit>", "--nonce", "<n>", "--valid_until", "<unix seconds>"]
-["v2", "confirm", "--quote", "<the request's answer, as json>", "--nonce", "<n>"]
+["turbo", "request", "--chain_id", "999", "--underlying", "0x<weth>", "--strike_asset", "0x<usdc>", "--expiry", "<listed expiry>", "--quantity", "<1e18>", "--taker", "<0xtaker>", "--legs", "[{\"strike\":\"300000000000\",\"isPut\":true,\"isTakerBuy\":false,\"collateralAsset\":\"0x<usdc>\"},{\"strike\":\"280000000000\",\"isPut\":true,\"isTakerBuy\":true,\"collateralAsset\":\"0x<usdc>\"}]"]
+["turbo", "quote", "--rfq_id", "<rfq id>", "--rfq", "<the rfq broadcast's result, as json>", "--maker", "<0xmaker>", "--price", "<1e18 per unit>", "--nonce", "<n>", "--valid_until", "<unix seconds>"]
+["turbo", "confirm", "--quote", "<the request's answer, as json>", "--nonce", "<n>"]
 ```
 
 - `request`: legs need `strike` (1e8), `isPut`, `isTakerBuy` and `collateralAsset`. The server sets
@@ -220,7 +220,7 @@ Strategy RFQs: covered calls, cash-secured puts, and credit and debit spreads, o
 
 ---
 
-### `premium`
+### `v8`
 
 Maker and taker actions against the premium RFQ api (`https://premium.rysk.finance`, override with `--url`).
 These are plain HTTP calls, so they need no `connect`: each subcommand does one
@@ -229,12 +229,12 @@ request and prints the api's response on stdout as it came. Set `RYSK_PREMIUM_UR
 missing id.
 
 ```bash
-./ryskV12 premium requests --maker <0xmaker>
-./ryskV12 premium quotes --maker <0xmaker>
-./ryskV12 premium quote-status --id <quote_id>
-./ryskV12 premium trades --account <0xmaker> [--chain_id <chain_id>] [--pool <0xpool>]
-./ryskV12 premium quote --batch <file|-> --private_key <pk>
-./ryskV12 premium cancel --id <quote_id> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
+./rysk v8 requests --maker <0xmaker>
+./rysk v8 quotes --maker <0xmaker>
+./rysk v8 quote-status --id <quote_id>
+./rysk v8 trades --account <0xmaker> [--chain_id <chain_id>] [--pool <0xpool>]
+./rysk v8 quote --batch <file|-> --private_key <pk>
+./rysk v8 cancel --id <quote_id> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
 ```
 
 | Subcommand | Route |
@@ -246,7 +246,7 @@ missing id.
 | `quote` | `POST /api/quotes` — sign and post a batch of quotes in one call |
 | `cancel` | `DELETE /api/quotes/{id}` — pull a quote, authenticated with EIP712 headers |
 
-#### `premium quote`
+#### `v8 quote`
 
 Signs and posts the quotes in `--batch <file>` (or `--batch -` for stdin): a json array, one entry per
 quote. Each entry is the option terms exactly as the request carried them, your own `maker`, `nonce`,
@@ -297,12 +297,12 @@ A request's taker is always a pool, and the signing key has to be one of the poo
 signers.
 
 ```bash
-./ryskV12 premium pools
-./ryskV12 premium request --batch <file|-> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
-./ryskV12 premium taker-requests --taker <0xpool>
-./ryskV12 premium request-quotes --id <request_id>
-./ryskV12 premium cancel-request --id <request_id> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
-./ryskV12 premium execute --quote_id <quote_id> --nonce <nonce> --private_key <pk>
+./rysk v8 pools
+./rysk v8 request --batch <file|-> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
+./rysk v8 taker-requests --taker <0xpool>
+./rysk v8 request-quotes --id <request_id>
+./rysk v8 cancel-request --id <request_id> --chain_id <chain_id> --nonce <nonce> --private_key <pk>
+./rysk v8 execute --quote_id <quote_id> --nonce <nonce> --private_key <pk>
 ```
 
 | Subcommand | Route |
@@ -378,7 +378,7 @@ call, so it needs no `connect`. The redeemer is whoever signs the auth headers, 
 redeem for the caller. Prints the api's response.
 
 ```bash
-./ryskV12 self-redeem --chain_id <chain_id> --nonce <nonce> [--expiry <unix_seconds>] [--exclude_assets <0xa,0xb>]
+./rysk v12 self-redeem --chain_id <chain_id> --nonce <nonce> [--expiry <unix_seconds>] [--exclude_assets <0xa,0xb>]
 ```
 
 Flags

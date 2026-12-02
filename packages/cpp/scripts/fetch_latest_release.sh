@@ -52,7 +52,7 @@ get_arch_specific_asset() {
     return 1
   fi
 
-  asset_name_pattern="ryskV[0-9]+-${os_name}-${arch_name}"
+  asset_name_pattern="rysk(V[0-9]+)?-${os_name}-${arch_name}"
 
   release_json=$(get_latest_release) || return 1
   if [[ -z "$release_json" ]]; then
@@ -77,8 +77,8 @@ main() {
 
   if [[ -n "$download_url" ]]; then
     echo "Download URL: $download_url"
-    echo "Downloading to: ryskV12"
-    if curl -fL -o "ryskV12" "$download_url" && chmod +x ryskV12; then
+    echo "Downloading to: rysk"
+    if curl -fL -o "rysk" "$download_url" && chmod +x rysk; then
       echo "Download complete!"
     else
       echo "Download failed!"

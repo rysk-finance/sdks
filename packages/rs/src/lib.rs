@@ -1,7 +1,7 @@
 //! Rust sdk for Rysk v12.
 //!
 //! Like the typescript and python sdks, this one does not talk to the api
-//! itself: it builds argument lists for the `ryskV12` cli and spawns it. The
+//! itself: it builds argument lists for the `rysk` cli and spawns it. The
 //! cli owns the signing key handling, the websocket and the eip712 signing, so
 //! all three sdks stay thin and agree on flags by construction.
 

@@ -10,7 +10,19 @@ import (
 var Version = ""
 
 var app = &Command{
-	Name: "ryskV12",
+	Name: "rysk",
+	Subcommands: []*Command{
+		v12Action,
+		premiumAction,
+		turboAction,
+		versionAction,
+	},
+}
+
+// v12Action is the websocket auction: one option per rfq.
+var v12Action = &Command{
+	Name:  "v12",
+	Usage: "single option rfqs over the maker and taker websockets",
 	Subcommands: []*Command{
 		approveAction,
 		balancesAction,
@@ -18,14 +30,11 @@ var app = &Command{
 		connectAction,
 		inventoryAction,
 		positionsAction,
-		premiumAction,
 		quoteAction,
 		requestAction,
 		selfRedeemAction,
 		transferAction,
-		versionAction,
 		willRedeemAction,
-		v2Action,
 	},
 }
 

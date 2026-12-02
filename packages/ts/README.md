@@ -1,13 +1,13 @@
 # Rysk V12 Node client
 
-Node wrapper for ryskV12 cli
+Node wrapper for rysk cli
 
 Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/premium.md).
 
 ## Setup
 
-The package comes with a postinstall script that automatically pulls the [latest release of `ryskV12 cli`](https://github.com/rysk-finance/sdks/releases).
-If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `cli-v*` release into your project directory as `ryskV12`.
+The package comes with a postinstall script that automatically pulls the [latest release of `rysk cli`](https://github.com/rysk-finance/sdks/releases).
+If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `cli-v*` release into your project directory as `rysk`.
 
 ## Run
 
@@ -37,10 +37,10 @@ CLI yourself instead of through `execute`, set that variable too, or the CLI wil
 ```ts
 const privateKey = "0xYOUR_PRIVATE_KEY";
 const env = Env.TESTNET; // Env.LOCAL | Env.TESTNET | Env.MAINNET
-const ryskSDK = new Rysk(env, privateKey, "/path/to/ryskV12"); // Optional CLI path
+const ryskSDK = new Rysk(env, privateKey, "/path/to/rysk"); // Optional CLI path
 
 // A fourth argument makes a CLI older than this SDK throw instead of warning:
-const strictSDK = new Rysk(env, privateKey, "./ryskV12", true);
+const strictSDK = new Rysk(env, privateKey, "./rysk", true);
 ```
 
 The constructor checks the CLI's version (major, minor and patch) and warns when it is older than the
@@ -156,17 +156,17 @@ makerProc.send(ryskSDK.quoteArgs(request_id, quoteDetails));
 always comes from the quote, so a domain for another chain - or one carrying a
 `salt` - is rejected instead of being signed against the wrong domain.
 
-### Strategies (v2)
+### Strategies (turbo)
 
 Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
 same sockets. Needs CLI 5.4.0 or newer.
 
 ```js
 // maker, on "maker": rfq is the /rfqs/<asset> broadcast's result, signed verbatim
-makerProc.send(ryskSDK.v2QuoteArgs(rfqId, rfq, maker, "15000000000000000000", nonce, validUntil));
+makerProc.send(ryskSDK.turboQuoteArgs(rfqId, rfq, maker, "15000000000000000000", nonce, validUntil));
 
 // taker, on "taker"
-takerProc.send(ryskSDK.v2RequestArgs({
+takerProc.send(ryskSDK.turboRequestArgs({
   chainId: 999, underlyingAsset: "0x...", strikeAsset: "0x...", expiry, quantity: "1000000000000000000", taker: "0x...",
   legs: [
     { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: "0x..." },
@@ -174,7 +174,7 @@ takerProc.send(ryskSDK.v2RequestArgs({
   ],
   // takerPays: true on a debit spread
 }));
-takerProc.send(ryskSDK.v2ConfirmArgs(winningQuote, nonce)); // the request's answer, as received
+takerProc.send(ryskSDK.turboConfirmArgs(winningQuote, nonce)); // the request's answer, as received
 ```
 
 ### Premium RFQ (maker)
@@ -185,7 +185,7 @@ it for a local or staging api.
 
 ```ts
 // requests this maker may quote, each with the domain to sign against
-const requests = ryskSDK.execute(ryskSDK.premiumRequestsArgs(maker));
+const requests = ryskSDK.execute(ryskSDK.v8RequestsArgs(maker));
 
 // sign and post quotes: one or a whole strip, in one api call
 const quote: Quote = {
@@ -196,14 +196,14 @@ const quote: Quote = {
   validUntil: Math.floor(Date.now() / 1000) + 300, // SECONDS, now+2min .. now+10min
   domain: request.typeDataDomain,           // the pool's option handler
 };
-writeFileSync("batch.json", ryskSDK.premiumQuoteBatch([{ requestId: request.id, quote }]));
-const proc = ryskSDK.execute(ryskSDK.premiumQuoteBatchArgs("batch.json"));
+writeFileSync("batch.json", ryskSDK.v8QuoteBatch([{ requestId: request.id, quote }]));
+const proc = ryskSDK.execute(ryskSDK.v8QuoteBatchArgs("batch.json"));
 
 // your live quotes (the only source of quote ids), one quote, and a cancel
-ryskSDK.execute(ryskSDK.premiumQuotesArgs(maker));
-ryskSDK.execute(ryskSDK.premiumQuoteStatusArgs(quoteId));
-ryskSDK.execute(ryskSDK.premiumTradesArgs(maker)); // settled fills, newest first
-ryskSDK.execute(ryskSDK.premiumCancelArgs(quoteId, chainId, "43"));
+ryskSDK.execute(ryskSDK.v8QuotesArgs(maker));
+ryskSDK.execute(ryskSDK.v8QuoteStatusArgs(quoteId));
+ryskSDK.execute(ryskSDK.v8TradesArgs(maker)); // settled fills, newest first
+ryskSDK.execute(ryskSDK.v8CancelArgs(quoteId, chainId, "43"));
 ```
 
 Terms have to be the request's — the api rebuilds the signed message from the stored request, so an
@@ -222,18 +222,18 @@ single persisted counter.
 A request's taker is a pool; the SDK's key has to be one of the pool's on chain RFQ signers.
 
 ```ts
-ryskSDK.execute(ryskSDK.premiumPoolsArgs());
+ryskSDK.execute(ryskSDK.v8PoolsArgs());
 
 // a json array of requests as the api takes them; answers with no body
 writeFileSync("requests.json", JSON.stringify([request]));
-ryskSDK.execute(ryskSDK.premiumRequestArgs("requests.json", chainId, "44"));
+ryskSDK.execute(ryskSDK.v8RequestArgs("requests.json", chainId, "44"));
 
-ryskSDK.execute(ryskSDK.premiumTakerRequestsArgs(pool));       // the pool's live requests
-ryskSDK.execute(ryskSDK.premiumRequestQuotesArgs(requestId));  // the quotes on one
-ryskSDK.execute(ryskSDK.premiumCancelRequestArgs(requestId, chainId, "45"));
+ryskSDK.execute(ryskSDK.v8TakerRequestsArgs(pool));       // the pool's live requests
+ryskSDK.execute(ryskSDK.v8RequestQuotesArgs(requestId));  // the quotes on one
+ryskSDK.execute(ryskSDK.v8CancelRequestArgs(requestId, chainId, "45"));
 
 // take a quote: prints the settling transaction's hash
-ryskSDK.execute(ryskSDK.premiumExecuteArgs(quoteId, "46"));
+ryskSDK.execute(ryskSDK.v8ExecuteArgs(quoteId, "46"));
 ```
 
 See the CLI README for the request fields; note a request's `validUntil` is in **milliseconds**.

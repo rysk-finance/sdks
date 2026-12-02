@@ -42,7 +42,7 @@ The taker is a pool. Build the request from the pool's own fields
 ([fields](../../../docs/premium.md#1-the-taker-opens-a-request)):
 
 ```python
-pool = next(p for p in as_json(taker, taker.premium_pools_args(URL)) if p["address"].lower() == POOL)
+pool = next(p for p in as_json(taker, taker.v8_pools_args(URL)) if p["address"].lower() == POOL)
 
 with open("requests.json", "w") as f:
     json.dump([{
@@ -62,11 +62,11 @@ with open("requests.json", "w") as f:
         "makers": [MAKER],                            # optional
     }], f)
 
-run(taker, taker.premium_request_args("requests.json", pool["chainId"], nonces.next(), URL))
+run(taker, taker.v8_request_args("requests.json", pool["chainId"], nonces.next(), URL))
 ```
 
 It answers with no body. Find the request's id through
-`premium_taker_requests_args(pool["address"], URL)`.
+`v8_taker_requests_args(pool["address"], URL)`.
 
 ## 2. Maker: find requests
 
@@ -75,7 +75,7 @@ Poll; the api pushes nothing, and allows 30 requests a second per ip.
 ```python
 requests = [
     Request.from_json(r)
-    for r in as_json(maker, maker.premium_requests_args(MAKER, URL))
+    for r in as_json(maker, maker.v8_requests_args(MAKER, URL))
     if is_request(r)
 ]
 ```
@@ -103,22 +103,22 @@ def quote_for(r: Request) -> Quote:
 
 batch = [(r.id, quote_for(r)) for r in requests]
 with open("quotes.json", "w") as f:
-    f.write(maker.premium_quote_batch(batch))
-run(maker, maker.premium_quote_batch_args("quotes.json", URL))
+    f.write(maker.v8_quote_batch(batch))
+run(maker, maker.v8_quote_batch_args("quotes.json", URL))
 ```
 
-`premium_quote_batch` raises on a domain the CLI could not sign (a `salt`,
+`v8_quote_batch` raises on a domain the CLI could not sign (a `salt`,
 another chain) before anything is written. The post returns no ids: match your
 live quotes on nonce.
 
 ```python
-book = as_json(maker, maker.premium_quotes_args(MAKER, URL))
+book = as_json(maker, maker.v8_quotes_args(MAKER, URL))
 _, mine = batch[0]
 quote_id = next(str(q["id"]) for q in book if str(q["nonce"]) == mine.nonce)
 
-run(maker, maker.premium_quote_status_args(quote_id, URL))
-run(maker, maker.premium_trades_args(MAKER, CHAIN_ID, url=URL))  # settled fills
-run(maker, maker.premium_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL))
+run(maker, maker.v8_quote_status_args(quote_id, URL))
+run(maker, maker.v8_trades_args(MAKER, CHAIN_ID, url=URL))  # settled fills
+run(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL))
 ```
 
 A quote lives until taken, cancelled or past `validUntil`; requote inside the
@@ -130,15 +130,15 @@ row carries the option, quantity and `txHash`, but not the quote id.
 ## 4. Taker: take a quote
 
 ```python
-quotes = as_json(taker, taker.premium_request_quotes_args(request_id, URL))
+quotes = as_json(taker, taker.v8_request_quotes_args(request_id, URL))
 best = max(quotes, key=lambda q: int(q["price"]))
-tx = run(taker, taker.premium_execute_args(str(best["id"]), nonces.next(), URL))  # tx hash
+tx = run(taker, taker.v8_execute_args(str(best["id"]), nonces.next(), URL))  # tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```python
-run(taker, taker.premium_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL))
+run(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL))
 ```
 
 ## Funds

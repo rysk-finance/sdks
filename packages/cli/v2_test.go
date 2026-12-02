@@ -45,7 +45,7 @@ func TestV2QuoteMatchesServerDigest(t *testing.T) {
 	send = func(payload any) error { req = payload.(JsonRPCRequest); return nil }
 	t.Cleanup(func() { send = original })
 
-	err := app.Run(context.Background(), []string{"v2", "quote",
+	err := app.Run(context.Background(), []string{"turbo", "quote",
 		"--rfq_id", "rfq-1", "--rfq", testRFQ,
 		"--maker", "0x1000000000000000000000000000000000000001",
 		"--price", "15000000000000000000", "--nonce", "42", "--valid_until", "1767100030",
@@ -88,11 +88,11 @@ func TestV2ConfirmationMatchesServerDigest(t *testing.T) {
 	assertSignedBy(t, serverConfirmationV2Digest, sig)
 }
 
-func TestV2CommandID(t *testing.T) {
+func TestTurboCommandID(t *testing.T) {
 	for args, want := range map[string][]string{
-		"rfq-1":   {"v2", "quote", "--rfq_id", "rfq-1"},
-		"request": {"v2", "request"},
-		"v2":      {"v2"},
+		"rfq-1":   {"turbo", "quote", "--rfq_id", "rfq-1"},
+		"request": {"turbo", "request"},
+		"turbo":   {"turbo"},
 	} {
 		if got := commandID(want); got != args {
 			t.Errorf("commandID(%v) = %q, want %q", want, got, args)

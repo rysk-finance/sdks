@@ -74,7 +74,7 @@ class Process {
   std::unique_ptr<State> state_;
 };
 
-/// Builds argument lists for the `ryskV12` cli and spawns it.
+/// Builds argument lists for the `rysk` cli and spawns it.
 ///
 /// Every `*_args` method is pure: it returns what the cli would be given
 /// without running anything, so the whole surface is testable without a binary.
@@ -82,7 +82,7 @@ class Rysk {
  public:
   struct Options {
     /// Where the cli binary lives.
-    std::string cli_path = "./ryskV12";
+    std::string cli_path = "./rysk";
     /// Throw instead of warning when the cli is older than this sdk needs.
     bool strict_version = false;
   };
@@ -108,18 +108,18 @@ class Rysk {
   /// Throws Error when the quote's domain is one the cli could not sign.
   std::vector<std::string> quote_args(const std::string& rfq_id, const Quote& quote) const;
 
-  /// Taker, v2: opens a strategy rfq on the taker endpoint. The answer, under
+  /// Taker, turbo: opens a strategy rfq on the taker endpoint. The answer, under
   /// id `request`, is the winning quote.
-  std::vector<std::string> v2_request_args(const RequestV2& request) const;
-  /// Maker, v2: bids on a strategy rfq. `rfq` is the broadcast's `result`
+  std::vector<std::string> turbo_request_args(const RequestV2& request) const;
+  /// Maker, turbo: bids on a strategy rfq. `rfq` is the broadcast's `result`
   /// json, as received; the cli signs its legs verbatim.
-  std::vector<std::string> v2_quote_args(const std::string& rfq_id, const std::string& rfq,
+  std::vector<std::string> turbo_quote_args(const std::string& rfq_id, const std::string& rfq,
                                          const std::string& maker, const std::string& price,
                                          const std::string& nonce,
                                          std::int64_t valid_until) const;
-  /// Taker, v2: takes the quote a strategy rfq won (json), as the request's
+  /// Taker, turbo: takes the quote a strategy rfq won (json), as the request's
   /// answer carried it. `api_url`, for the gas fee, defaults to the connect's host.
-  std::vector<std::string> v2_confirm_args(
+  std::vector<std::string> turbo_confirm_args(
       const std::string& quote, const std::string& nonce,
       std::optional<std::string> api_url = std::nullopt) const;
 
@@ -140,50 +140,50 @@ class Rysk {
 
   // ------------------------------------------------------------- premium rfq
 
-  std::vector<std::string> premium_requests_args(
+  std::vector<std::string> v8_requests_args(
       const std::string& maker, std::optional<std::string> url = std::nullopt) const;
-  std::vector<std::string> premium_quotes_args(
+  std::vector<std::string> v8_quotes_args(
       const std::string& maker, std::optional<std::string> url = std::nullopt) const;
   /// An account's settled trades, newest first, indexed from the chain: how a maker learns which of its quotes were filled.
-  std::vector<std::string> premium_trades_args(
+  std::vector<std::string> v8_trades_args(
       const std::string& account, std::optional<std::int64_t> chain_id = std::nullopt,
       std::optional<std::string> pool = std::nullopt,
       std::optional<std::string> url = std::nullopt) const;
-  std::vector<std::string> premium_quote_status_args(
+  std::vector<std::string> v8_quote_status_args(
       const std::string& id, std::optional<std::string> url = std::nullopt) const;
-  std::vector<std::string> premium_quote_batch_args(
+  std::vector<std::string> v8_quote_batch_args(
       const std::string& source, std::optional<std::string> url = std::nullopt) const;
-  std::vector<std::string> premium_cancel_args(
+  std::vector<std::string> v8_cancel_args(
       const std::string& id, std::int64_t chain_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
 
   /// Taker: the pools requests can be opened on.
-  std::vector<std::string> premium_pools_args(std::optional<std::string> url = std::nullopt) const;
+  std::vector<std::string> v8_pools_args(std::optional<std::string> url = std::nullopt) const;
   /// Taker: opens the requests in `source` (a json array, a file path or "-" for
   /// stdin); this key has to be an rfq signer on each request's pool.
-  std::vector<std::string> premium_request_args(
+  std::vector<std::string> v8_request_args(
       const std::string& source, std::int64_t chain_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
   /// Taker: a pool's live requests.
-  std::vector<std::string> premium_taker_requests_args(
+  std::vector<std::string> v8_taker_requests_args(
       const std::string& taker, std::optional<std::string> url = std::nullopt) const;
   /// Taker: the live quotes on one request.
-  std::vector<std::string> premium_request_quotes_args(
+  std::vector<std::string> v8_request_quotes_args(
       const std::string& id, std::optional<std::string> url = std::nullopt) const;
   /// Taker: cancels a request and every quote on it.
-  std::vector<std::string> premium_cancel_request_args(
+  std::vector<std::string> v8_cancel_request_args(
       const std::string& id, std::int64_t chain_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
   /// Taker: takes a quote by id; the cli signs the confirmation and prints the
   /// settlement's transaction hash.
-  std::vector<std::string> premium_execute_args(
+  std::vector<std::string> v8_execute_args(
       const std::string& quote_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
 
   /// Serialises (request id, quote) pairs into the json array
-  /// `premium_quote_batch_args` reads, throwing on a domain the cli could not
+  /// `v8_quote_batch_args` reads, throwing on a domain the cli could not
   /// sign before anything is written.
-  std::string premium_quote_batch(
+  std::string v8_quote_batch(
       const std::vector<std::pair<std::string, Quote>>& quotes) const;
 
   // ----------------------------------------------------------------- process
@@ -204,7 +204,7 @@ class Rysk {
   int run_lines(const std::vector<std::string>& args,
                 const std::function<void(const std::string&)>& on_line) const;
 
-  /// Downloads the cli release into the working directory as ./ryskV12 and
+  /// Downloads the cli release into the working directory as ./rysk and
   /// makes it executable, returning that path. Blocking: the sdk cannot spawn a
   /// binary that is still downloading.
   std::string setup() const;

@@ -43,7 +43,7 @@ The taker is a pool. Build the request from the pool's own fields
 ([fields](../../../docs/premium.md#1-the-taker-opens-a-request)):
 
 ```ts
-const pool = (await asJson(taker, taker.premiumPoolsArgs(URL))).find(
+const pool = (await asJson(taker, taker.v8PoolsArgs(URL))).find(
   (p: any) => p.address.toLowerCase() === POOL,
 );
 
@@ -64,18 +64,18 @@ writeFileSync("requests.json", JSON.stringify([{
   makers: [MAKER],                            // optional
 }]));
 
-await run(taker, taker.premiumRequestArgs("requests.json", pool.chainId, nonces.next(), URL));
+await run(taker, taker.v8RequestArgs("requests.json", pool.chainId, nonces.next(), URL));
 ```
 
 It answers with no body. Find the request's id through
-`premiumTakerRequestsArgs(pool.address, URL)`.
+`v8TakerRequestsArgs(pool.address, URL)`.
 
 ## 2. Maker: find requests
 
 Poll; the api pushes nothing, and allows 30 requests a second per ip.
 
 ```ts
-const requests: Request[] = (await asJson(maker, maker.premiumRequestsArgs(MAKER, URL))).filter(isRequest);
+const requests: Request[] = (await asJson(maker, maker.v8RequestsArgs(MAKER, URL))).filter(isRequest);
 ```
 
 ## 3. Maker: quote
@@ -99,22 +99,22 @@ const quoteFor = (r: Request): Quote => ({
 });
 
 const batch = requests.map((r) => ({ requestId: r.id!, quote: quoteFor(r) }));
-writeFileSync("quotes.json", maker.premiumQuoteBatch(batch));
-await run(maker, maker.premiumQuoteBatchArgs("quotes.json", URL));
+writeFileSync("quotes.json", maker.v8QuoteBatch(batch));
+await run(maker, maker.v8QuoteBatchArgs("quotes.json", URL));
 ```
 
-`premiumQuoteBatch` throws on a domain the CLI could not sign (a `salt`,
+`v8QuoteBatch` throws on a domain the CLI could not sign (a `salt`,
 another chain) before anything is written. The post returns no ids: match your
 live quotes on nonce.
 
 ```ts
-const book = await asJson(maker, maker.premiumQuotesArgs(MAKER, URL));
+const book = await asJson(maker, maker.v8QuotesArgs(MAKER, URL));
 const mine = batch[0].quote;
 const quoteId = String(book.find((q: any) => String(q.nonce) === mine.nonce).id);
 
-await run(maker, maker.premiumQuoteStatusArgs(quoteId, URL));
-await run(maker, maker.premiumTradesArgs(MAKER, CHAIN_ID, undefined, URL)); // settled fills
-await run(maker, maker.premiumCancelArgs(quoteId, CHAIN_ID, nonces.next(), URL));
+await run(maker, maker.v8QuoteStatusArgs(quoteId, URL));
+await run(maker, maker.v8TradesArgs(MAKER, CHAIN_ID, undefined, URL)); // settled fills
+await run(maker, maker.v8CancelArgs(quoteId, CHAIN_ID, nonces.next(), URL));
 ```
 
 A quote lives until taken, cancelled or past `validUntil`; requote inside the
@@ -126,15 +126,15 @@ row carries the option, quantity and `txHash`, but not the quote id.
 ## 4. Taker: take a quote
 
 ```ts
-const quotes = await asJson(taker, taker.premiumRequestQuotesArgs(requestId, URL));
+const quotes = await asJson(taker, taker.v8RequestQuotesArgs(requestId, URL));
 const best = quotes.reduce((a: any, b: any) => (BigInt(b.price) > BigInt(a.price) ? b : a));
-const tx = await run(taker, taker.premiumExecuteArgs(String(best.id), nonces.next(), URL));  // tx hash
+const tx = await run(taker, taker.v8ExecuteArgs(String(best.id), nonces.next(), URL));  // tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```ts
-await run(taker, taker.premiumCancelRequestArgs(requestId, CHAIN_ID, nonces.next(), URL));
+await run(taker, taker.v8CancelRequestArgs(requestId, CHAIN_ID, nonces.next(), URL));
 ```
 
 ## Funds

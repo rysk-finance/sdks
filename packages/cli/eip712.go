@@ -94,7 +94,7 @@ var EIP712_TYPES = &apitypes.Types{
 		{Name: "willRedeem", Type: "bool"},
 		{Name: "nonce", Type: "string"},
 	},
-	// The v2 strategy types. Field order is part of the typehash.
+	// The turbo strategy types. Field order is part of the typehash.
 	"Leg": {
 		{Name: "strike", Type: "uint256"},
 		{Name: "isPut", Type: "bool"},

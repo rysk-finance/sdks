@@ -11,13 +11,13 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// Strategy RFQs (v2): multi-leg requests over the same taker and maker
+// Strategy RFQs (turbo): multi-leg requests over the same taker and maker
 // websockets, on the same method names as v12. See cc docs/strategies-v2-api.md.
 
-var v2Action = &Command{
-	Name:        "v2",
+var turboAction = &Command{
+	Name:        "turbo",
 	Usage:       "strategy rfqs: multi-leg request, quote and confirm",
-	Subcommands: []*Command{v2RequestAction, v2QuoteAction, v2ConfirmAction},
+	Subcommands: []*Command{turboRequestAction, turboQuoteAction, turboConfirmAction},
 }
 
 // Leg is one option of a strategy. The server sets CollateralAmount and the leg
@@ -90,7 +90,7 @@ type ConfirmationV2 struct {
 	Signature       string `json:"signature,omitempty"`
 }
 
-var v2RequestAction = &Command{
+var turboRequestAction = &Command{
 	Name:  "request",
 	Usage: "open a strategy rfq; the answer is the auction's winning quote",
 	Flags: []Flag{
@@ -132,7 +132,7 @@ var v2RequestAction = &Command{
 	},
 }
 
-var v2QuoteAction = &Command{
+var turboQuoteAction = &Command{
 	Name:  "quote",
 	Usage: "bid on a strategy rfq",
 	Flags: []Flag{
@@ -173,7 +173,7 @@ func quoteV2(c *Context) error {
 	return send(JsonRPCRequest{JsonRPC: "2.0", ID: c.String("rfq_id"), Method: "quote", Params: q})
 }
 
-var v2ConfirmAction = &Command{
+var turboConfirmAction = &Command{
 	Name:  "confirm",
 	Usage: "take the quote a strategy rfq won",
 	Flags: []Flag{

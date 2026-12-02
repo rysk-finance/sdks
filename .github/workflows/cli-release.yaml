@@ -43,10 +43,10 @@ jobs:
           name: CLI v${{ inputs.version }}
           target_commitish: main
           files: |
-            packages/cli/ryskV12-linux-amd64
-            packages/cli/ryskV12-linux-arm64
-            packages/cli/ryskV12-darwin-amd64
-            packages/cli/ryskV12-darwin-arm64
+            packages/cli/rysk-linux-amd64
+            packages/cli/rysk-linux-arm64
+            packages/cli/rysk-darwin-amd64
+            packages/cli/rysk-darwin-arm64
 
   # Starts each sdk's own release workflow rather than calling it as a reusable
   # one: pypi, npm and crates.io trust a publishing workflow by its file name,

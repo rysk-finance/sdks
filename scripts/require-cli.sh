@@ -26,7 +26,7 @@ fi
 
 missing=""
 assets=$(echo "$releases" | jq -r --arg t "cli-v$newest" '.[] | select(.tag_name == $t) | .assets[].name')
-for want in ryskV12-linux-amd64 ryskV12-linux-arm64 ryskV12-darwin-amd64 ryskV12-darwin-arm64; do
+for want in rysk-linux-amd64 rysk-linux-arm64 rysk-darwin-amd64 rysk-darwin-arm64; do
   echo "$assets" | grep -qx "$want" || missing="$missing $want"
 done
 if [ -n "$missing" ]; then

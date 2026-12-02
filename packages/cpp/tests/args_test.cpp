@@ -62,17 +62,17 @@ static std::string flag_value(const std::vector<std::string>& args, const std::s
 
 TEST(connect_addresses_the_env_url) {
   CHECK_EQ(sdk().connect_args("maker"),
-           (std::vector<std::string>{"connect", "--url", "wss://rip-testnet.rysk.finance/maker"}));
+           (std::vector<std::string>{"v12", "connect", "--url", "wss://rip-testnet.rysk.finance/maker"}));
 }
 
 TEST(will_redeem_and_self_redeem_spell_the_cli_flags) {
   Rysk rysk = sdk();
   CHECK_EQ(rysk.will_redeem_args(84532, MAKER, ASSET, true, "7"),
-           (std::vector<std::string>{"will_redeem", "--chain_id", "84532", "--account", MAKER,
+           (std::vector<std::string>{"v12", "will_redeem", "--chain_id", "84532", "--account", MAKER,
                                      "--otoken", ASSET, "--nonce", "7", "--will_redeem"}));
   CHECK(!has(rysk.will_redeem_args(84532, MAKER, ASSET, false, "7"), "--will_redeem"));
   CHECK_EQ(rysk.self_redeem_args(84532, "8"),
-           (std::vector<std::string>{"self-redeem", "--url", "https://rip-testnet.rysk.finance",
+           (std::vector<std::string>{"v12", "self-redeem", "--url", "https://rip-testnet.rysk.finance",
                                      "--chain_id", "84532", "--nonce", "8"}));
   auto full = rysk.self_redeem_args(84532, "8", 1767225600, {ASSET, MAKER}, std::string("http://x"));
   CHECK_EQ(flag_value(full, "--url"), std::string("http://x"));
@@ -81,10 +81,10 @@ TEST(will_redeem_and_self_redeem_spell_the_cli_flags) {
 }
 
 TEST(premium_trades_filters_only_when_given) {
-  CHECK_EQ(sdk().premium_trades_args(MAKER),
-           (std::vector<std::string>{"premium", "trades", "--account", MAKER}));
-  CHECK_EQ(sdk().premium_trades_args(MAKER, 84532, std::string("0x6e37fb1f933f53f389a072277d7f942593a760dd"), std::string("http://x")),
-           (std::vector<std::string>{"premium", "trades", "--account", MAKER, "--chain_id", "84532",
+  CHECK_EQ(sdk().v8_trades_args(MAKER),
+           (std::vector<std::string>{"v8", "trades", "--account", MAKER}));
+  CHECK_EQ(sdk().v8_trades_args(MAKER, 84532, std::string("0x6e37fb1f933f53f389a072277d7f942593a760dd"), std::string("http://x")),
+           (std::vector<std::string>{"v8", "trades", "--account", MAKER, "--chain_id", "84532",
                                      "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x"}));
 }
 
@@ -174,23 +174,23 @@ TEST(websocket_quote_without_a_domain_sends_no_domain_flags) {
 
 TEST(premium_url_only_passed_when_given) {
   Rysk rysk = sdk();
-  CHECK(!has(rysk.premium_requests_args(MAKER), "--url"));
-  CHECK_EQ(flag_value(rysk.premium_requests_args(MAKER, std::string("http://localhost:8080")),
+  CHECK(!has(rysk.v8_requests_args(MAKER), "--url"));
+  CHECK_EQ(flag_value(rysk.v8_requests_args(MAKER, std::string("http://localhost:8080")),
                       "--url"),
            std::string("http://localhost:8080"));
 
   const std::string url = "http://x";
-  CHECK(has(rysk.premium_quotes_args(MAKER, url), "--url"));
-  CHECK(has(rysk.premium_quote_status_args("id", url), "--url"));
-  CHECK(has(rysk.premium_cancel_args("id", 1, "1", url), "--url"));
-  CHECK(has(rysk.premium_quote_batch_args("f.json", url), "--url"));
-  CHECK(!has(rysk.premium_pools_args(), "--url"));
-  CHECK(has(rysk.premium_pools_args(url), "--url"));
-  CHECK(has(rysk.premium_request_args("f.json", 1, "1", url), "--url"));
-  CHECK(has(rysk.premium_taker_requests_args("0xpool", url), "--url"));
-  CHECK(has(rysk.premium_request_quotes_args("id", url), "--url"));
-  CHECK(has(rysk.premium_cancel_request_args("id", 1, "1", url), "--url"));
-  CHECK(has(rysk.premium_execute_args("7", "1", url), "--url"));
+  CHECK(has(rysk.v8_quotes_args(MAKER, url), "--url"));
+  CHECK(has(rysk.v8_quote_status_args("id", url), "--url"));
+  CHECK(has(rysk.v8_cancel_args("id", 1, "1", url), "--url"));
+  CHECK(has(rysk.v8_quote_batch_args("f.json", url), "--url"));
+  CHECK(!has(rysk.v8_pools_args(), "--url"));
+  CHECK(has(rysk.v8_pools_args(url), "--url"));
+  CHECK(has(rysk.v8_request_args("f.json", 1, "1", url), "--url"));
+  CHECK(has(rysk.v8_taker_requests_args("0xpool", url), "--url"));
+  CHECK(has(rysk.v8_request_quotes_args("id", url), "--url"));
+  CHECK(has(rysk.v8_cancel_request_args("id", 1, "1", url), "--url"));
+  CHECK(has(rysk.v8_execute_args("7", "1", url), "--url"));
 }
 
 TEST(premium_rejects_unsignable_domains) {
@@ -198,7 +198,7 @@ TEST(premium_rejects_unsignable_domains) {
   auto batch = [&](std::optional<TypedDataDomain> domain) {
     Quote q = quote();
     q.domain = domain;
-    return rysk.premium_quote_batch({{"req", q}});
+    return rysk.v8_quote_batch({{"req", q}});
   };
 
   CHECK_THROWS(batch(std::nullopt), "missing verifyingContract, pass the request's typeDataDomain");
@@ -242,7 +242,7 @@ TEST(premium_quote_batch_serialises_entries) {
   Quote second = first;
   second.nonce = "43";
 
-  auto parsed = Json::parse(rysk.premium_quote_batch({{"req-0", first}, {"req-1", second}}));
+  auto parsed = Json::parse(rysk.v8_quote_batch({{"req-0", first}, {"req-1", second}}));
   CHECK(parsed.has_value());
   if (!parsed) return;
 
@@ -267,7 +267,7 @@ TEST(premium_quote_batch_refuses_unsignable_entries) {
   // nothing is written when one entry could not be signed
   Quote good = quote();
   good.domain = premium_domain();
-  CHECK_THROWS(sdk().premium_quote_batch({{"req-0", good}, {"req-1", quote()}}),
+  CHECK_THROWS(sdk().v8_quote_batch({{"req-0", good}, {"req-1", quote()}}),
                "missing verifyingContract");
 }
 
@@ -297,14 +297,14 @@ TEST(no_arg_builder_carries_the_private_key) {
       rysk.positions_args(MAKER),
       rysk.transfer_args(transfer),
       rysk.quote_args("rfq", signed_quote),
-      rysk.premium_requests_args(MAKER),
-      rysk.premium_quotes_args(MAKER),
-      rysk.premium_quote_status_args("id"),
-      rysk.premium_quote_batch_args("batch.json"),
-      rysk.premium_cancel_args("id", 84532, "43"),
-      rysk.premium_request_args("requests.json", 84532, "44"),
-      rysk.premium_cancel_request_args("id", 84532, "45"),
-      rysk.premium_execute_args("7", "46"),
+      rysk.v8_requests_args(MAKER),
+      rysk.v8_quotes_args(MAKER),
+      rysk.v8_quote_status_args("id"),
+      rysk.v8_quote_batch_args("batch.json"),
+      rysk.v8_cancel_args("id", 84532, "43"),
+      rysk.v8_request_args("requests.json", 84532, "44"),
+      rysk.v8_cancel_request_args("id", 84532, "45"),
+      rysk.v8_execute_args("7", "46"),
       rysk.will_redeem_args(84532, MAKER, ASSET, true, "1"),
       rysk.self_redeem_args(84532, "1"),
   };
@@ -382,7 +382,7 @@ TEST(nonce_counter_never_repeats_or_rewinds) {
 
 HARNESS_MAIN()
 
-// ------------------------------------------------------------- v2 strategies
+// ------------------------------------------------------------- turbo strategies
 
 static Leg leg(const char* strike, bool is_taker_buy) {
   Leg l;
@@ -405,9 +405,9 @@ static RequestV2 request_v2() {
   return r;
 }
 
-TEST(v2_request_spells_the_cli_flags_and_carries_the_legs_as_json) {
-  auto args = sdk().v2_request_args(request_v2());
-  CHECK_EQ(args[0], std::string("v2"));
+TEST(turbo_request_spells_the_cli_flags_and_carries_the_legs_as_json) {
+  auto args = sdk().turbo_request_args(request_v2());
+  CHECK_EQ(args[0], std::string("turbo"));
   CHECK_EQ(args[1], std::string("request"));
   CHECK_EQ(flag_value(args, "--underlying"), std::string(HANDLER));
   CHECK_EQ(flag_value(args, "--strike_asset"), std::string(ASSET));
@@ -420,22 +420,22 @@ TEST(v2_request_spells_the_cli_flags_and_carries_the_legs_as_json) {
   CHECK(!has(args, "--taker_pays"));
   RequestV2 debit = request_v2();
   debit.taker_pays = true;
-  CHECK(has(sdk().v2_request_args(debit), "--taker_pays"));
+  CHECK(has(sdk().turbo_request_args(debit), "--taker_pays"));
 }
 
-TEST(v2_quote_and_confirm_pass_json_through) {
+TEST(turbo_quote_and_confirm_pass_json_through) {
   Rysk rysk = sdk();
-  auto quote = rysk.v2_quote_args("rfq-1", "{}", MAKER, "1", "42", 1767139500);
-  CHECK_EQ(quote[0] + " " + quote[1] + " " + quote[3], std::string("v2 quote rfq-1"));
+  auto quote = rysk.turbo_quote_args("rfq-1", "{}", MAKER, "1", "42", 1767139500);
+  CHECK_EQ(quote[0] + " " + quote[1] + " " + quote[3], std::string("turbo quote rfq-1"));
   CHECK_EQ(flag_value(quote, "--rfq"), std::string("{}"));
   CHECK_EQ(flag_value(quote, "--valid_until"), std::string("1767139500"));
 
-  auto confirm = rysk.v2_confirm_args("{}", "7");
-  CHECK(confirm == (std::vector<std::string>{"v2", "confirm", "--quote", "{}", "--nonce", "7"}));
-  CHECK_EQ(flag_value(rysk.v2_confirm_args("{}", "7", "http://api"), "--api_url"),
+  auto confirm = rysk.turbo_confirm_args("{}", "7");
+  CHECK(confirm == (std::vector<std::string>{"turbo", "confirm", "--quote", "{}", "--nonce", "7"}));
+  CHECK_EQ(flag_value(rysk.turbo_confirm_args("{}", "7", "http://api"), "--api_url"),
            std::string("http://api"));
 
-  for (const auto& args : {quote, confirm, rysk.v2_request_args(request_v2())}) {
+  for (const auto& args : {quote, confirm, rysk.turbo_request_args(request_v2())}) {
     CHECK_MSG(!has(args, KEY), args[1] + " leaks the key");
     CHECK_MSG(!has(args, ""), args[1] + " emits an empty arg");
   }

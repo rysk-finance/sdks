@@ -15,7 +15,7 @@ platforms=(
 for platform in "${platforms[@]}"; do
   os=$(echo "$platform" | cut -d'/' -f1)
   arch=$(echo "$platform" | cut -d'/' -f2)
-  output="ryskV12-$os-$arch"
+  output="rysk-$os-$arch"
 
   echo "Building for $os/$arch..."
   # CGO_ENABLED=0 for every target, not just the cross compiled ones: a native

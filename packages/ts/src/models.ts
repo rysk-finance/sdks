@@ -63,7 +63,7 @@ export type Quote = {
   domain?: TypedDataDomain;
 };
 
-/** One option of a v2 strategy. The server sets `collateralAmount` and the leg order. */
+/** One option of a turbo strategy. The server sets `collateralAmount` and the leg order. */
 export type Leg = {
   /** 1e8 */
   strike: string;
@@ -73,7 +73,7 @@ export type Leg = {
   collateralAmount?: string;
 };
 
-/** A v2 strategy rfq, as a taker opens it. */
+/** A turbo strategy rfq, as a taker opens it. */
 export type RequestV2 = {
   chainId: number;
   underlyingAsset: HexString;

@@ -15,7 +15,7 @@ func TestWillRedeemSignsTheCCMessage(t *testing.T) {
 	send = func(payload any) error { req = payload.(JsonRPCRequest); return nil }
 	t.Cleanup(func() { send = original })
 
-	err := app.Run(context.Background(), []string{"will_redeem",
+	err := app.Run(context.Background(), []string{"v12", "will_redeem",
 		"--chain_id", strconv.Itoa(CHAIN_ID_BASE_SEPOLIA),
 		"--account", testKeyAddress(t).String(),
 		"--otoken", "0x2000000000000000000000000000000000000002",
@@ -48,7 +48,7 @@ func TestSelfRedeemPostsWithAuthHeaders(t *testing.T) {
 	defer server.Close()
 
 	out, err := captureStdout(t, func() error {
-		return app.Run(context.Background(), []string{"self-redeem",
+		return app.Run(context.Background(), []string{"v12", "self-redeem",
 			"--url", server.URL,
 			"--chain_id", strconv.Itoa(CHAIN_ID_BASE_SEPOLIA),
 			"--nonce", "43",
@@ -86,7 +86,7 @@ func TestSelfRedeemFailsOnServerError(t *testing.T) {
 	defer server.Close()
 
 	_, err := captureStdout(t, func() error {
-		return app.Run(context.Background(), []string{"self-redeem",
+		return app.Run(context.Background(), []string{"v12", "self-redeem",
 			"--url", server.URL, "--chain_id", "84532", "--nonce", "1", "--private_key", testPrivateKey})
 	})
 	if err == nil || !strings.Contains(err.Error(), "403") {

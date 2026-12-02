@@ -3,7 +3,7 @@
 C++ sdk to interact with [Rysk v12](https://rysk.finance).
 
 Like the other sdks here, this one does not talk to the api itself. It builds
-argument lists for the `ryskV12` cli and spawns it, so the cli keeps ownership
+argument lists for the `rysk` cli and spawns it, so the cli keeps ownership
 of the signing key, the websocket and the eip712 signing, and every sdk agrees
 on flags by construction.
 
@@ -30,7 +30,7 @@ target_link_libraries(your_app PRIVATE ryskv12::ryskv12)
 
 The cli binary is not bundled. Download it from
 [releases](https://github.com/rysk-finance/sdks/releases) into your working
-directory as `ryskV12`, or call `setup()` once at startup.
+directory as `rysk`, or call `setup()` once at startup.
 
 ## Quoting
 
@@ -41,7 +41,7 @@ directory as `ryskV12`, or call `setup()` once at startup.
 using namespace ryskv12;
 
 Rysk::Options options;
-options.cli_path = "./ryskV12";
+options.cli_path = "./rysk";
 options.strict_version = true;  // throw rather than warn on an old cli
 Rysk sdk(Env::Testnet, private_key, options);
 // the premium api: Env does not choose it, and without a url the cli uses production
@@ -66,8 +66,8 @@ quote.collateral_asset = request.collateral_asset;
 quote.domain        = request.type_data_domain;
 
 // one quote or a whole strip, in one api call
-std::ofstream("batch.json") << sdk.premium_quote_batch({{request_id, quote}});
-Output result = sdk.run(sdk.premium_quote_batch_args("batch.json", url));
+std::ofstream("batch.json") << sdk.v8_quote_batch({{request_id, quote}});
+Output result = sdk.run(sdk.v8_quote_batch_args("batch.json", url));
 if (result.exit_code != 0) std::cerr << result.err << "\n";
 ```
 
@@ -82,14 +82,14 @@ rfq signers. A request's `validUntil` is in **milliseconds**; see the cli README
 for its fields.
 
 ```cpp
-sdk.run(sdk.premium_pools_args(url));
+sdk.run(sdk.v8_pools_args(url));
 // a json array of requests as the api takes them; answers with no body
-sdk.run(sdk.premium_request_args("requests.json", chain_id, nonce_a, url));
-sdk.run(sdk.premium_taker_requests_args(pool, url));        // the pool's live requests
-sdk.run(sdk.premium_request_quotes_args(request_id, url));  // the quotes on one
-sdk.run(sdk.premium_cancel_request_args(request_id, chain_id, nonce_b, url));
+sdk.run(sdk.v8_request_args("requests.json", chain_id, nonce_a, url));
+sdk.run(sdk.v8_taker_requests_args(pool, url));        // the pool's live requests
+sdk.run(sdk.v8_request_quotes_args(request_id, url));  // the quotes on one
+sdk.run(sdk.v8_cancel_request_args(request_id, chain_id, nonce_b, url));
 // take a quote: prints the settling transaction's hash
-Output taken = sdk.run(sdk.premium_execute_args(quote_id, nonce_c, url));
+Output taken = sdk.run(sdk.v8_execute_args(quote_id, nonce_c, url));
 ```
 
 ## Approving and depositing
@@ -150,18 +150,18 @@ required field, or one of the wrong type. That is what the `is_request` style
 predicates in the other sdks are for; here the accessors simply refuse to
 coerce, so `1` never passes as `"1"`.
 
-## Strategies (v2)
+## Strategies (turbo)
 
 Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
-same sockets. Needs CLI 5.4.0 or newer. `v2_quote_args` and `v2_confirm_args` take
+same sockets. Needs CLI 5.4.0 or newer. `turbo_quote_args` and `turbo_confirm_args` take
 the rfq and the winning quote as json, as received, so their legs are signed
-verbatim; `v2_request_args` takes a `RequestV2` of `Leg`s (`taker_pays` on a debit
+verbatim; `turbo_request_args` takes a `RequestV2` of `Leg`s (`taker_pays` on a debit
 spread).
 
 ```cpp
-maker.send(sdk.v2_quote_args(res->id, res->result->dump(), maker_address, "15000000000000000000", nonce, valid_until));
-taker.send(sdk.v2_request_args(request));
-taker.send(sdk.v2_confirm_args(winning_quote_json, nonce));
+maker.send(sdk.turbo_quote_args(res->id, res->result->dump(), maker_address, "15000000000000000000", nonce, valid_until));
+taker.send(sdk.turbo_request_args(request));
+taker.send(sdk.turbo_confirm_args(winning_quote_json, nonce));
 ```
 
 ## Nonces
