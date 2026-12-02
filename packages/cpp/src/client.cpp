@@ -34,11 +34,11 @@ void pair(std::vector<std::string>& args, const char* flag, std::string value) {
 
 bool set(const std::optional<std::string>& value) { return value && !value->empty(); }
 
-/// `rysk v8 <sub> <flags...> [--url <url>]`
+/// `rysk v8 <sub> <flags...> --url <url>`, the url defaulting to env's premium api
 std::vector<std::string> v8(const char* sub, std::vector<std::string> flags,
-                                 const std::optional<std::string>& url) {
+                            const std::optional<std::string>& url, Env env) {
   flags.insert(flags.begin(), {"v8", sub});
-  if (set(url)) pair(flags, "--url", *url);
+  pair(flags, "--url", set(url) ? *url : std::string(premium_url(env)));
   return flags;
 }
 
@@ -62,6 +62,15 @@ const char* base_url(Env env) {
     case Env::Local: return "ws://localhost:8000/";
     case Env::Testnet: return "wss://rip-testnet.rysk.finance/";
     case Env::Mainnet: return "wss://v12.rysk.finance/";
+  }
+  return "";
+}
+
+const char* premium_url(Env env) {
+  switch (env) {
+    case Env::Local: return "http://localhost";
+    case Env::Testnet: return "https://insti-testnet.rysk.finance";
+    case Env::Mainnet: return "https://premium.rysk.finance";
   }
   return "";
 }
@@ -307,12 +316,12 @@ std::vector<std::string> Rysk::self_redeem_args(std::int64_t chain_id, const std
 
 std::vector<std::string> Rysk::v8_requests_args(const std::string& maker,
                                                      std::optional<std::string> url) const {
-  return v8("requests", {"--maker", maker}, url);
+  return v8("requests", {"--maker", maker}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_quotes_args(const std::string& maker,
                                                    std::optional<std::string> url) const {
-  return v8("quotes", {"--maker", maker}, url);
+  return v8("quotes", {"--maker", maker}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_trades_args(const std::string& account,
@@ -322,17 +331,17 @@ std::vector<std::string> Rysk::v8_trades_args(const std::string& account,
   std::vector<std::string> flags = {"--account", account};
   if (chain_id && *chain_id != 0) pair(flags, "--chain_id", std::to_string(*chain_id));
   if (set(pool)) pair(flags, "--pool", *pool);
-  return v8("trades", std::move(flags), url);
+  return v8("trades", std::move(flags), url, env_);
 }
 
 std::vector<std::string> Rysk::v8_quote_status_args(const std::string& id,
                                                          std::optional<std::string> url) const {
-  return v8("quote-status", {"--id", id}, url);
+  return v8("quote-status", {"--id", id}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_quote_batch_args(const std::string& source,
                                                         std::optional<std::string> url) const {
-  return v8("quote", {"--batch", source}, url);
+  return v8("quote", {"--batch", source}, url, env_);
 }
 
 std::string Rysk::v8_quote_batch(
@@ -353,11 +362,11 @@ std::vector<std::string> Rysk::v8_cancel_args(const std::string& id, std::int64_
                                                    const std::string& nonce,
                                                    std::optional<std::string> url) const {
   return v8("cancel", {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce},
-                 url);
+                 url, env_);
 }
 
 std::vector<std::string> Rysk::v8_pools_args(std::optional<std::string> url) const {
-  return v8("pools", {}, url);
+  return v8("pools", {}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_request_args(const std::string& source,
@@ -365,17 +374,17 @@ std::vector<std::string> Rysk::v8_request_args(const std::string& source,
                                                     const std::string& nonce,
                                                     std::optional<std::string> url) const {
   return v8("request",
-                 {"--batch", source, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url);
+                 {"--batch", source, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_taker_requests_args(const std::string& taker,
                                                            std::optional<std::string> url) const {
-  return v8("taker-requests", {"--taker", taker}, url);
+  return v8("taker-requests", {"--taker", taker}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_request_quotes_args(const std::string& id,
                                                            std::optional<std::string> url) const {
-  return v8("request-quotes", {"--id", id}, url);
+  return v8("request-quotes", {"--id", id}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_cancel_request_args(const std::string& id,
@@ -383,25 +392,25 @@ std::vector<std::string> Rysk::v8_cancel_request_args(const std::string& id,
                                                            const std::string& nonce,
                                                            std::optional<std::string> url) const {
   return v8("cancel-request",
-                 {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url);
+                 {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url, env_);
 }
 
 std::vector<std::string> Rysk::v8_execute_args(const std::string& quote_id,
                                                     const std::string& nonce,
                                                     std::optional<std::string> url) const {
-  return v8("execute", {"--quote_id", quote_id, "--nonce", nonce}, url);
+  return v8("execute", {"--quote_id", quote_id, "--nonce", nonce}, url, env_);
 }
 
-std::vector<std::string> Rysk::trades_args(const std::vector<std::string>& accounts,
-                                           std::optional<std::string> v8_url) const {
+std::vector<std::string> Rysk::trades_args(const std::vector<std::string>& accounts) const {
   std::vector<std::string> args{"trades"};
   pair(args, "--v12_url", url("trades"));
+  // http://host -> ws://host, https://host -> wss://host
+  pair(args, "--v8_url", std::string("ws") + (premium_url(env_) + 4) + "/api/ws");
   if (!accounts.empty()) {
     std::string joined;
     for (const auto& account : accounts) joined += (joined.empty() ? "" : ",") + account;
     pair(args, "--accounts", joined);
   }
-  if (v8_url && !v8_url->empty()) pair(args, "--v8_url", *v8_url);
   return args;
 }
 

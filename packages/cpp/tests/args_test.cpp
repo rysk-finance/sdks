@@ -82,7 +82,7 @@ TEST(will_redeem_and_self_redeem_spell_the_cli_flags) {
 
 TEST(premium_trades_filters_only_when_given) {
   CHECK_EQ(sdk().v8_trades_args(MAKER),
-           (std::vector<std::string>{"v8", "trades", "--account", MAKER}));
+           (std::vector<std::string>{"v8", "trades", "--account", MAKER, "--url", "https://insti-testnet.rysk.finance"}));
   CHECK_EQ(sdk().v8_trades_args(MAKER, 84532, std::string("0x6e37fb1f933f53f389a072277d7f942593a760dd"), std::string("http://x")),
            (std::vector<std::string>{"v8", "trades", "--account", MAKER, "--chain_id", "84532",
                                      "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x"}));
@@ -172,9 +172,9 @@ TEST(websocket_quote_without_a_domain_sends_no_domain_flags) {
 
 // -------------------------------------------------------------- premium quote
 
-TEST(premium_url_only_passed_when_given) {
+TEST(premium_url_is_this_envs_unless_given) {
   Rysk rysk = sdk();
-  CHECK(!has(rysk.v8_requests_args(MAKER), "--url"));
+  CHECK_EQ(flag_value(rysk.v8_requests_args(MAKER), "--url"), std::string("https://insti-testnet.rysk.finance"));
   CHECK_EQ(flag_value(rysk.v8_requests_args(MAKER, std::string("http://localhost:8080")),
                       "--url"),
            std::string("http://localhost:8080"));
@@ -184,7 +184,7 @@ TEST(premium_url_only_passed_when_given) {
   CHECK(has(rysk.v8_quote_status_args("id", url), "--url"));
   CHECK(has(rysk.v8_cancel_args("id", 1, "1", url), "--url"));
   CHECK(has(rysk.v8_quote_batch_args("f.json", url), "--url"));
-  CHECK(!has(rysk.v8_pools_args(), "--url"));
+  CHECK_EQ(flag_value(rysk.v8_pools_args(), "--url"), std::string("https://insti-testnet.rysk.finance"));
   CHECK(has(rysk.v8_pools_args(url), "--url"));
   CHECK(has(rysk.v8_request_args("f.json", 1, "1", url), "--url"));
   CHECK(has(rysk.v8_taker_requests_args("0xpool", url), "--url"));
@@ -405,12 +405,15 @@ static RequestV2 request_v2() {
   return r;
 }
 
-TEST(trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_asked) {
-  auto all = sdk().trades_args();
-  CHECK(all == std::vector<std::string>({"trades", "--v12_url", "wss://rip-testnet.rysk.finance/trades"}));
-  auto mine = sdk().trades_args({MAKER, HANDLER}, std::string("ws://localhost:9000/api/ws"));
-  CHECK_EQ(flag_value(mine, "--accounts"), std::string(MAKER) + "," + HANDLER);
-  CHECK_EQ(flag_value(mine, "--v8_url"), std::string("ws://localhost:9000/api/ws"));
+TEST(trades_follows_this_envs_feeds_and_filters_by_account_only_when_asked) {
+  CHECK(sdk().trades_args() == std::vector<std::string>({"trades", "--v12_url",
+                                                         "wss://rip-testnet.rysk.finance/trades", "--v8_url",
+                                                         "wss://insti-testnet.rysk.finance/api/ws"}));
+  Rysk::Options options;
+  options.cli_path = "./does-not-exist";
+  CHECK_EQ(flag_value(Rysk(Env::Local, KEY, options).trades_args(), "--v8_url"),
+           std::string("ws://localhost/api/ws"));
+  CHECK_EQ(flag_value(sdk().trades_args({MAKER, HANDLER}), "--accounts"), std::string(MAKER) + "," + HANDLER);
 }
 
 TEST(turbo_request_spells_the_cli_flags_and_carries_the_legs_as_json) {

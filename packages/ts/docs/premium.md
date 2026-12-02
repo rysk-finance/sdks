@@ -15,7 +15,8 @@ import { writeFileSync } from "node:fs";
 import Rysk, { Env, NonceCounter } from "ryskv12";
 import { isRequest, type Quote, type Request } from "ryskv12/models";
 
-const URL = "https://insti-testnet.rysk.finance";   // undefined for production
+// the premium api is the env's: Env.TESTNET is https://insti-testnet.rysk.finance;
+// a url as the last argument overrides it
 
 const maker = new Rysk(Env.TESTNET, MAKER_KEY);
 const taker = new Rysk(Env.TESTNET, TAKER_KEY);      // an rfq signer on the pool
@@ -43,7 +44,7 @@ The taker is a pool. Build the request from the pool's own fields
 ([fields](../../../docs/premium.md#1-the-taker-opens-a-request)):
 
 ```ts
-const pool = (await asJson(taker, taker.v8PoolsArgs(URL))).find(
+const pool = (await asJson(taker, taker.v8PoolsArgs())).find(
   (p: any) => p.address.toLowerCase() === POOL,
 );
 
@@ -64,18 +65,18 @@ writeFileSync("requests.json", JSON.stringify([{
   makers: [MAKER],                            // optional
 }]));
 
-await run(taker, taker.v8RequestArgs("requests.json", pool.chainId, nonces.next(), URL));
+await run(taker, taker.v8RequestArgs("requests.json", pool.chainId, nonces.next()));
 ```
 
 It answers with no body. Find the request's id through
-`v8TakerRequestsArgs(pool.address, URL)`.
+`v8TakerRequestsArgs(pool.address)`.
 
 ## 2. Maker: find requests
 
 Poll; the api does not push requests, and allows 30 requests a second per ip.
 
 ```ts
-const requests: Request[] = (await asJson(maker, maker.v8RequestsArgs(MAKER, URL))).filter(isRequest);
+const requests: Request[] = (await asJson(maker, maker.v8RequestsArgs(MAKER))).filter(isRequest);
 ```
 
 ## 3. Maker: quote
@@ -100,7 +101,7 @@ const quoteFor = (r: Request): Quote => ({
 
 const batch = requests.map((r) => ({ requestId: r.id!, quote: quoteFor(r) }));
 writeFileSync("quotes.json", maker.v8QuoteBatch(batch));
-await run(maker, maker.v8QuoteBatchArgs("quotes.json", URL));
+await run(maker, maker.v8QuoteBatchArgs("quotes.json"));
 ```
 
 `v8QuoteBatch` throws on a domain the CLI could not sign (a `salt`,
@@ -108,13 +109,13 @@ another chain) before anything is written. The post returns no ids: match your
 live quotes on nonce.
 
 ```ts
-const book = await asJson(maker, maker.v8QuotesArgs(MAKER, URL));
+const book = await asJson(maker, maker.v8QuotesArgs(MAKER));
 const mine = batch[0].quote;
 const quoteId = String(book.find((q: any) => String(q.nonce) === mine.nonce).id);
 
-await run(maker, maker.v8QuoteStatusArgs(quoteId, URL));
-await run(maker, maker.v8TradesArgs(MAKER, CHAIN_ID, undefined, URL)); // settled fills
-await run(maker, maker.v8CancelArgs(quoteId, CHAIN_ID, nonces.next(), URL));
+await run(maker, maker.v8QuoteStatusArgs(quoteId));
+await run(maker, maker.v8TradesArgs(MAKER, CHAIN_ID)); // settled fills
+await run(maker, maker.v8CancelArgs(quoteId, CHAIN_ID, nonces.next()));
 ```
 
 A quote lives until taken, cancelled or past `validUntil`; requote inside the
@@ -128,15 +129,15 @@ To hear of each fill as it settles instead, follow `trades` (see
 ## 4. Taker: take a quote
 
 ```ts
-const quotes = await asJson(taker, taker.v8RequestQuotesArgs(requestId, URL));
+const quotes = await asJson(taker, taker.v8RequestQuotesArgs(requestId));
 const best = quotes.reduce((a: any, b: any) => (BigInt(b.price) > BigInt(a.price) ? b : a));
-const tx = await run(taker, taker.v8ExecuteArgs(String(best.id), nonces.next(), URL));  // tx hash
+const tx = await run(taker, taker.v8ExecuteArgs(String(best.id), nonces.next()));  // tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```ts
-await run(taker, taker.v8CancelRequestArgs(requestId, CHAIN_ID, nonces.next(), URL));
+await run(taker, taker.v8CancelRequestArgs(requestId, CHAIN_ID, nonces.next()));
 ```
 
 ## Funds

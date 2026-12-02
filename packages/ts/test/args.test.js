@@ -152,9 +152,9 @@ test("quote sends the premium asset only when it is set", () => {
   assert.ok(!sdk().quoteArgs("rfq", quote()).includes("--premium_asset"));
 });
 
-test("premium url is only passed when given", () => {
+test("premium url is this env's unless given", () => {
   const rysk = sdk();
-  assert.ok(!rysk.v8RequestsArgs(MAKER).includes("--url"));
+  assert.equal(flagValue(rysk.v8RequestsArgs(MAKER), "--url"), "https://insti-testnet.rysk.finance");
   assert.equal(
     flagValue(rysk.v8RequestsArgs(MAKER, "http://localhost:8080"), "--url"),
     "http://localhost:8080",
@@ -334,7 +334,7 @@ test("will_redeem and self-redeem spell the cli's flags", () => {
 });
 
 test("premium trades filters only when given", () => {
-  assert.deepEqual(sdk().v8TradesArgs(MAKER), ["v8", "trades", "--account", MAKER]);
+  assert.deepEqual(sdk().v8TradesArgs(MAKER), ["v8", "trades", "--account", MAKER, "--url", "https://insti-testnet.rysk.finance"]);
   assert.deepEqual(sdk().v8TradesArgs(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x"), [
     "v8", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
   ]);
@@ -385,13 +385,18 @@ test("turbo quote and confirm pass json through, as a string or an object", () =
   }
 });
 
-test("trades follows this env's v12 feed and filters by account only when asked", () => {
-  const all = sdk().tradesArgs();
-  assert.deepEqual(all, ["trades", "--v12_url", "wss://rip-testnet.rysk.finance/trades"]);
-
-  const mine = sdk().tradesArgs([MAKER, HANDLER], "ws://localhost:9000/api/ws");
-  assert.equal(flagValue(mine, "--accounts"), `${MAKER},${HANDLER}`);
-  assert.equal(flagValue(mine, "--v8_url"), "ws://localhost:9000/api/ws");
+test("trades follows this env's feeds and filters by account only when asked", () => {
+  assert.deepEqual(sdk().tradesArgs(), [
+    "trades",
+    "--v12_url",
+    "wss://rip-testnet.rysk.finance/trades",
+    "--v8_url",
+    "wss://insti-testnet.rysk.finance/api/ws",
+  ]);
+  const local = sdk();
+  local._env = Env.LOCAL;
+  assert.equal(flagValue(local.tradesArgs(), "--v8_url"), "ws://localhost/api/ws");
+  assert.equal(flagValue(sdk().tradesArgs([MAKER, HANDLER]), "--accounts"), `${MAKER},${HANDLER}`);
 });
 
 test("without a key the CLI sees a blank one, never this process's", async () => {

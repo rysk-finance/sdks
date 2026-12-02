@@ -46,8 +46,7 @@ options.strict_version = true;  // throw rather than warn on an old cli
 Rysk sdk(Env::Testnet, private_key, options);
 // an empty key: read only, see "Read only" in the repo README
 Rysk watcher(Env::Testnet, "", options);
-// the premium api: Env does not choose it, and without a url the cli uses production
-const std::string url = "https://insti-testnet.rysk.finance";
+// the premium api is the env's (Env::Testnet: https://insti-testnet.rysk.finance)
 
 NonceCounter nonces;
 
@@ -69,7 +68,7 @@ quote.domain        = request.type_data_domain;
 
 // one quote or a whole strip, in one api call
 std::ofstream("batch.json") << sdk.v8_quote_batch({{request_id, quote}});
-Output result = sdk.run(sdk.v8_quote_batch_args("batch.json", url));
+Output result = sdk.run(sdk.v8_quote_batch_args("batch.json"));
 if (result.exit_code != 0) std::cerr << result.err << "\n";
 ```
 
@@ -84,14 +83,14 @@ rfq signers. A request's `validUntil` is in **milliseconds**; see the cli README
 for its fields.
 
 ```cpp
-sdk.run(sdk.v8_pools_args(url));
+sdk.run(sdk.v8_pools_args());
 // a json array of requests as the api takes them; answers with no body
-sdk.run(sdk.v8_request_args("requests.json", chain_id, nonce_a, url));
-sdk.run(sdk.v8_taker_requests_args(pool, url));        // the pool's live requests
-sdk.run(sdk.v8_request_quotes_args(request_id, url));  // the quotes on one
-sdk.run(sdk.v8_cancel_request_args(request_id, chain_id, nonce_b, url));
+sdk.run(sdk.v8_request_args("requests.json", chain_id, nonce_a));
+sdk.run(sdk.v8_taker_requests_args(pool));        // the pool's live requests
+sdk.run(sdk.v8_request_quotes_args(request_id));  // the quotes on one
+sdk.run(sdk.v8_cancel_request_args(request_id, chain_id, nonce_b));
 // take a quote: prints the settling transaction's hash
-Output taken = sdk.run(sdk.v8_execute_args(quote_id, nonce_c, url));
+Output taken = sdk.run(sdk.v8_execute_args(quote_id, nonce_c));
 ```
 
 ## Approving and depositing

@@ -203,8 +203,8 @@ rysk_sdk.send(taker, rysk_sdk.turbo_confirm_args(winning_quote, nonce))  # the r
 ### Premium RFQ (maker)
 
 The premium RFQ api is plain HTTP, so these need no connection: each one runs the CLI
-once and prints the api's response on stdout. `url` is optional — leave it out for production, pass
-it for a local or staging api.
+once and prints the api's response on stdout. `url` is optional: left out, the env's premium api is
+used; pass it to point somewhere else.
 
 ```python
 from dataclasses import replace

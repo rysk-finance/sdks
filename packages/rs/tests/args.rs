@@ -212,9 +212,12 @@ fn websocket_quote_without_a_domain_sends_no_domain_flags() {
 // -------------------------------------------------------------- premium quote
 
 #[test]
-fn premium_url_only_passed_when_given() {
+fn premium_url_is_this_envs_unless_given() {
     let sdk = sdk();
-    assert!(!has(&sdk.v8_requests_args(MAKER, None), "--url"));
+    assert_eq!(
+        flag_value(&sdk.v8_requests_args(MAKER, None), "--url"),
+        "https://insti-testnet.rysk.finance"
+    );
 
     let args = sdk.v8_requests_args(MAKER, Some("http://localhost:8080"));
     assert_eq!(flag_value(&args, "--url"), "http://localhost:8080");
@@ -248,7 +251,10 @@ fn premium_url_only_passed_when_given() {
 #[test]
 fn premium_taker_builders_spell_the_cli_flags() {
     let sdk = sdk();
-    assert_eq!(sdk.v8_pools_args(None), ["v8", "pools"]);
+    assert_eq!(
+        sdk.v8_pools_args(None),
+        ["v8", "pools", "--url", "https://insti-testnet.rysk.finance"]
+    );
     assert_eq!(
         sdk.v8_request_args("r.json", 84532, "7", None),
         [
@@ -259,16 +265,32 @@ fn premium_taker_builders_spell_the_cli_flags() {
             "--chain_id",
             "84532",
             "--nonce",
-            "7"
+            "7",
+            "--url",
+            "https://insti-testnet.rysk.finance"
         ]
     );
     assert_eq!(
         sdk.v8_taker_requests_args(MAKER, None),
-        ["v8", "taker-requests", "--taker", MAKER]
+        [
+            "v8",
+            "taker-requests",
+            "--taker",
+            MAKER,
+            "--url",
+            "https://insti-testnet.rysk.finance"
+        ]
     );
     assert_eq!(
         sdk.v8_request_quotes_args("req", None),
-        ["v8", "request-quotes", "--id", "req"]
+        [
+            "v8",
+            "request-quotes",
+            "--id",
+            "req",
+            "--url",
+            "https://insti-testnet.rysk.finance"
+        ]
     );
     assert_eq!(
         sdk.v8_cancel_request_args("req", 84532, "8", None),
@@ -280,12 +302,23 @@ fn premium_taker_builders_spell_the_cli_flags() {
             "--chain_id",
             "84532",
             "--nonce",
-            "8"
+            "8",
+            "--url",
+            "https://insti-testnet.rysk.finance"
         ]
     );
     assert_eq!(
         sdk.v8_execute_args("q", "9", None),
-        ["v8", "execute", "--quote_id", "q", "--nonce", "9"]
+        [
+            "v8",
+            "execute",
+            "--quote_id",
+            "q",
+            "--nonce",
+            "9",
+            "--url",
+            "https://insti-testnet.rysk.finance"
+        ]
     );
 }
 
@@ -535,7 +568,14 @@ fn premium_trades_filters_only_when_given() {
     let sdk = sdk();
     assert_eq!(
         sdk.v8_trades_args(MAKER, None, None, None),
-        ["v8", "trades", "--account", MAKER]
+        [
+            "v8",
+            "trades",
+            "--account",
+            MAKER,
+            "--url",
+            "https://insti-testnet.rysk.finance"
+        ]
     );
     assert_eq!(
         sdk.v8_trades_args(
@@ -642,21 +682,29 @@ fn turbo_quote_and_confirm_pass_json_through() {
 }
 
 #[test]
-fn trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_asked() {
+fn trades_follows_this_envs_feeds_and_filters_by_account_only_when_asked() {
     assert_eq!(
-        sdk().trades_args(&[], None),
+        sdk().trades_args(&[]),
         [
             "trades",
             "--v12_url",
-            "wss://rip-testnet.rysk.finance/trades"
+            "wss://rip-testnet.rysk.finance/trades",
+            "--v8_url",
+            "wss://insti-testnet.rysk.finance/api/ws",
         ]
     );
-    let mine = sdk().trades_args(&[MAKER, HANDLER], Some("ws://localhost:9000/api/ws"));
+    let local = Rysk::builder(Env::Local, KEY)
+        .cli_path("./does-not-exist")
+        .build()
+        .unwrap();
     assert_eq!(
-        flag_value(&mine, "--accounts"),
+        flag_value(&local.trades_args(&[]), "--v8_url"),
+        "ws://localhost/api/ws"
+    );
+    assert_eq!(
+        flag_value(&sdk().trades_args(&[MAKER, HANDLER]), "--accounts"),
         format!("{MAKER},{HANDLER}")
     );
-    assert_eq!(flag_value(&mine, "--v8_url"), "ws://localhost:9000/api/ws");
 }
 
 #[test]

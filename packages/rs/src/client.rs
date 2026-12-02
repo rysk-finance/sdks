@@ -32,6 +32,15 @@ impl Env {
             Env::Mainnet => "wss://v12.rysk.finance/",
         }
     }
+
+    /// The premium rfq api (v8).
+    pub fn premium_url(&self) -> &'static str {
+        match self {
+            Env::Local => "http://localhost",
+            Env::Testnet => "https://insti-testnet.rysk.finance",
+            Env::Mainnet => "https://premium.rysk.finance",
+        }
+    }
 }
 
 /// Parses a leading semver out of `4.0.0`, `v4.0.0` or `4.0.0-rc1`.
@@ -459,17 +468,17 @@ impl Rysk {
         args
     }
 
-    /// `premium <sub>` with its flags, then `--url` last. The url is left out
-    /// when not given, so the cli's own default (production) applies; pass it
-    /// for a local or staging api.
+    /// `v8 <sub>` with its flags, then `--url` last: `url`, or this env's
+    /// premium api.
     fn v8(&self, sub: &str, flags: &[(&str, &str)], url: Option<&str>) -> Vec<String> {
         let mut args = vec!["v8".to_string(), sub.to_string()];
         for (flag, value) in flags {
             pair(&mut args, flag, value);
         }
-        if let Some(url) = url.filter(|u| !u.is_empty()) {
-            pair(&mut args, "--url", url);
-        }
+        let url = url
+            .filter(|u| !u.is_empty())
+            .unwrap_or(self.env.premium_url());
+        pair(&mut args, "--url", url);
         args
     }
 
@@ -620,17 +629,16 @@ impl Rysk {
         )
     }
 
-    /// Every settled v12 and v8 trade, one json [`Trade`](crate::Trade) per
-    /// stdout line. `accounts` keeps the trades one of them bought or sold. The
-    /// v12 feed is this env's; `v8_url` defaults to the cli's (production).
-    pub fn trades_args(&self, accounts: &[&str], v8_url: Option<&str>) -> Vec<String> {
+    /// Every settled v12 and v8 trade on this env, one json
+    /// [`Trade`](crate::Trade) per stdout line. `accounts` keeps the trades one
+    /// of them bought or sold.
+    pub fn trades_args(&self, accounts: &[&str]) -> Vec<String> {
         let mut args = vec!["trades".to_string()];
         pair(&mut args, "--v12_url", self.url("trades"));
+        let v8 = self.env.premium_url().replacen("http", "ws", 1);
+        pair(&mut args, "--v8_url", format!("{v8}/api/ws"));
         if !accounts.is_empty() {
             pair(&mut args, "--accounts", accounts.join(","));
-        }
-        if let Some(url) = v8_url.filter(|u| !u.is_empty()) {
-            pair(&mut args, "--v8_url", url);
         }
         args
     }

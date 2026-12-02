@@ -10,7 +10,8 @@ SDKs run each as a short lived process. None of it goes through `connect`.
 | production | `https://premium.rysk.finance` (the CLI's default) |
 | testnet | `https://insti-testnet.rysk.finance` |
 
-Pass `--url` to point the CLI somewhere else, or set `RYSK_PREMIUM_URL` once.
+Pass `--url` to point the CLI somewhere else, or set `RYSK_PREMIUM_URL` once. The SDKs pass their env's
+url, so `Env.TESTNET` talks to testnet.
 
 ## Roles
 

@@ -66,6 +66,13 @@ const BASE_URLS: Record<Env, string> = {
   [Env.MAINNET]: "wss://v12.rysk.finance/",
 };
 
+/** The premium rfq api (v8) for each env. */
+const PREMIUM_URLS: Record<Env, string> = {
+  [Env.LOCAL]: "http://localhost",
+  [Env.TESTNET]: "https://insti-testnet.rysk.finance",
+  [Env.MAINNET]: "https://premium.rysk.finance",
+};
+
 const RELEASES_URL = "https://github.com/rysk-finance/sdks/releases";
 
 type Version = [number, number, number];
@@ -315,11 +322,10 @@ class Rysk {
   }
 
   /**
-   * Base url of the premium rfq api. Left out of the args when not given, so the
-   * CLI's own default (production) applies; pass it for a local or staging api.
+   * `url` is the premium rfq api; left out, this env's.
    */
   private _v8(cmd: string, url: string | undefined, ...flags: string[]) {
-    return ["v8", cmd, ...flags, ...(url ? ["--url", url] : [])];
+    return ["v8", cmd, ...flags, "--url", url || PREMIUM_URLS[this._env]];
   }
 
   /** Requests this maker may quote, each carrying the domain to sign against. */
@@ -431,17 +437,18 @@ class Rysk {
   }
 
   /**
-   * Every settled v12 and v8 trade, one json `Trade` per stdout line: run it
-   * with `execute`. `accounts` keeps the trades one of them bought or sold.
-   * The v12 feed is this env's; `v8Url` defaults to the CLI's (production).
+   * Every settled v12 and v8 trade on this env, one json `Trade` per stdout
+   * line: run it with `execute`. `accounts` keeps the trades one of them
+   * bought or sold.
    */
-  public tradesArgs(accounts: Array<string> = [], v8Url?: string) {
+  public tradesArgs(accounts: Array<string> = []) {
     return [
       "trades",
       "--v12_url",
       this._url("trades"),
+      "--v8_url",
+      `${PREMIUM_URLS[this._env].replace(/^http/, "ws")}/api/ws`,
       ...(accounts.length ? ["--accounts", accounts.join(",")] : []),
-      ...(v8Url ? ["--v8_url", v8Url] : []),
     ];
   }
 

@@ -183,8 +183,8 @@ takerProc.send(ryskSDK.turboConfirmArgs(winningQuote, nonce)); // the request's 
 ### Premium RFQ (maker)
 
 The premium RFQ api is plain HTTP, so these need no connection: each one runs the CLI
-once and prints the api's response on stdout. `url` is optional — leave it out for production, pass
-it for a local or staging api.
+once and prints the api's response on stdout. `url` is optional: left out, the env's premium api is
+used; pass it to point somewhere else.
 
 ```ts
 // requests this maker may quote, each with the domain to sign against

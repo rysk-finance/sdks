@@ -25,6 +25,8 @@ class Error : public std::runtime_error {
 /// Which api the cli connects to.
 enum class Env { Local, Testnet, Mainnet };
 const char* base_url(Env env);
+/// The premium rfq api (v8).
+const char* premium_url(Env env);
 
 /// Parses a leading semver out of `4.0.0`, `v4.0.0` or `4.0.0-rc1`. nullopt for
 /// anything without one, which is how a locally built cli reporting `dev` skips
@@ -183,12 +185,10 @@ class Rysk {
       const std::string& quote_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
 
-  /// Every settled v12 and v8 trade, one json `Trade` per stdout line: run it
-  /// with `run_lines`. `accounts` keeps the trades one of them bought or sold.
-  /// The v12 feed is this env's; `v8_url` defaults to the cli's (production).
-  std::vector<std::string> trades_args(
-      const std::vector<std::string>& accounts = {},
-      std::optional<std::string> v8_url = std::nullopt) const;
+  /// Every settled v12 and v8 trade on this env, one json `Trade` per stdout
+  /// line: run it with `run_lines`. `accounts` keeps the trades one of them
+  /// bought or sold.
+  std::vector<std::string> trades_args(const std::vector<std::string>& accounts = {}) const;
 
   /// Serialises (request id, quote) pairs into the json array
   /// `v8_quote_batch_args` reads, throwing on a domain the cli could not
