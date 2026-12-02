@@ -41,6 +41,9 @@ const ryskSDK = new Rysk(env, privateKey, "/path/to/rysk"); // Optional CLI path
 
 // A fourth argument makes a CLI older than this SDK throw instead of warning:
 const strictSDK = new Rysk(env, privateKey, "./rysk", true);
+
+// No key: read only, see "Read only" in the repo README
+const watcher = new Rysk(env);
 ```
 
 The constructor checks the CLI's version (major, minor and patch) and warns when it is older than the

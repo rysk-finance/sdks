@@ -393,3 +393,20 @@ test("trades follows this env's v12 feed and filters by account only when asked"
   assert.equal(flagValue(mine, "--accounts"), `${MAKER},${HANDLER}`);
   assert.equal(flagValue(mine, "--v8_url"), "ws://localhost:9000/api/ws");
 });
+
+test("without a key the CLI sees a blank one, never this process's", async () => {
+  process.env.RYSK_PRIVATE_KEY = "leaked";
+  const versionCheck = Rysk.prototype._sdkVersionCheck;
+  Rysk.prototype._sdkVersionCheck = () => {};
+  try {
+    const readOnly = new Rysk(Env.TESTNET, undefined, "/usr/bin/env");
+    const lines = [];
+    const child = readOnly.execute();
+    child.on("message", (line) => lines.push(line.toString()));
+    await new Promise((resolve) => child.on("close", resolve));
+    assert.ok(lines.includes("RYSK_PRIVATE_KEY="), lines.join("\n"));
+  } finally {
+    delete process.env.RYSK_PRIVATE_KEY;
+    Rysk.prototype._sdkVersionCheck = versionCheck;
+  }
+});

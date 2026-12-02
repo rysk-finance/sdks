@@ -474,3 +474,11 @@ def test_trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_aske
 def test_a_trade_line_parses():
     trade = Trade.from_json('{"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","priceE18":""}')
     assert (trade.source, trade.chainId, trade.buyer, trade.priceE18, trade.seller) == ("v8", 1, "0xb", "", None)
+
+
+def test_without_a_key_the_cli_sees_a_blank_one_never_this_process(monkeypatch):
+    monkeypatch.setenv("RYSK_PRIVATE_KEY", "leaked")
+    monkeypatch.setattr(Rysk, "_sdk_version_check", lambda self: None)
+    read_only = Rysk(Env.TESTNET, cli_path="/usr/bin/env")
+    out, _ = read_only.execute().communicate()
+    assert "RYSK_PRIVATE_KEY=" in out.splitlines()

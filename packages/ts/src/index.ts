@@ -89,11 +89,14 @@ class Rysk {
   private _strictVersion: boolean;
 
   /**
+   * @param privateKey left out (or ""), the SDK is read only: the CLI gets no
+   * key, not even one in this process's environment, so every command that
+   * signs fails with `Required flag "private_key" not set` and the rest work.
    * @param strictVersion throw instead of warning when the CLI is too old.
    */
   constructor(
     env: Env,
-    privateKey: string,
+    privateKey: string = "",
     cliPath: string = "./rysk",
     strictVersion: boolean = false,
   ) {

@@ -46,14 +46,19 @@ class Rysk:
     def __init__(
         self,
         env: Env,
-        private_key: str,
+        private_key: Optional[str] = None,
         cli_path: str = "./rysk",
         strict_version: bool = False,
     ):
-        """strict_version raises instead of warning when the CLI is too old."""
+        """strict_version raises instead of warning when the CLI is too old.
+
+        Left out (or ""), private_key makes the SDK read only: the CLI gets no
+        key, not even one in this process's environment, so every command that
+        signs fails with `Required flag "private_key" not set` and the rest
+        work."""
         self._env = env
         self._cli_path = cli_path
-        self._private_key = private_key
+        self._private_key = private_key or ""
         self._strict_version = strict_version
         self._readers = set()
         self._sdk_version_check()

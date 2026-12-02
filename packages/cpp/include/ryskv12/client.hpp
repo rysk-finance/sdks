@@ -87,6 +87,9 @@ class Rysk {
     bool strict_version = false;
   };
 
+  /// An empty `private_key` makes the client read only: the cli gets a blank
+  /// key, which hides any in this process's environment, so every command that
+  /// signs fails with `Required flag "private_key" not set` and the rest work.
   Rysk(Env env, std::string private_key, Options options);
   Rysk(Env env, std::string private_key);
 

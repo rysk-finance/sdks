@@ -23,6 +23,9 @@ directory as `rysk`, or let the sdk fetch it once at startup:
 ```rust
 let sdk = ryskv12::Rysk::new(ryskv12::Env::Testnet, private_key)?;
 sdk.setup()?; // blocking: downloads ./rysk and makes it executable
+
+// an empty key: read only, see "Read only" in the repo README
+let watcher = ryskv12::Rysk::new(ryskv12::Env::Testnet, "")?;
 ```
 
 ## Quoting

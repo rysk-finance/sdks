@@ -36,6 +36,9 @@ rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, strict_version=True)
 
 # and if you have no cli yet, setup() downloads one and returns its path
 cli_path = Rysk(env=Env.TESTNET, private_key=private_key).setup()
+
+# no key: read only, see "Read only" in the repo README
+watcher = Rysk(env=Env.TESTNET)
 ```
 
 The constructor checks the CLI's version (major, minor and patch) and warns when it is older than the

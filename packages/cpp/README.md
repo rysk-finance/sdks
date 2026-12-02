@@ -44,6 +44,8 @@ Rysk::Options options;
 options.cli_path = "./rysk";
 options.strict_version = true;  // throw rather than warn on an old cli
 Rysk sdk(Env::Testnet, private_key, options);
+// an empty key: read only, see "Read only" in the repo README
+Rysk watcher(Env::Testnet, "", options);
 // the premium api: Env does not choose it, and without a url the cli uses production
 const std::string url = "https://insti-testnet.rysk.finance";
 

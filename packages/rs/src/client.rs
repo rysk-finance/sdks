@@ -113,6 +113,10 @@ impl RyskBuilder {
 
 impl Rysk {
     /// A client against `./rysk`, warning rather than failing on an old cli.
+    ///
+    /// An empty `private_key` makes it read only: the cli gets a blank key,
+    /// which hides any in this process's environment, so every command that
+    /// signs fails with `Required flag "private_key" not set` and the rest work.
     pub fn new(env: Env, private_key: impl Into<String>) -> Result<Self, Error> {
         Self::builder(env, private_key).build()
     }
