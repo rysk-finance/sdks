@@ -1,7 +1,7 @@
 //! Mirrors the typescript and python arg-builder suites: the three sdks have to
 //! spell the cli's flags the same way, so these assert the same things.
 
-use ryskv12::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Transfer, TypedDataDomain};
+use ryskv12::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Trade, Transfer, TypedDataDomain};
 
 const MAKER: &str = "0x1000000000000000000000000000000000000001";
 const HANDLER: &str = "0x2000000000000000000000000000000000000002";
@@ -639,4 +639,39 @@ fn turbo_quote_and_confirm_pass_json_through() {
         assert!(!has(&args, KEY), "{} leaks the key", args[1]);
         assert!(!has(&args, ""), "{} emits an empty arg", args[1]);
     }
+}
+
+#[test]
+fn trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_asked() {
+    assert_eq!(
+        sdk().trades_args(&[], None),
+        [
+            "trades",
+            "--v12_url",
+            "wss://rip-testnet.rysk.finance/trades"
+        ]
+    );
+    let mine = sdk().trades_args(&[MAKER, HANDLER], Some("ws://localhost:9000/api/ws"));
+    assert_eq!(
+        flag_value(&mine, "--accounts"),
+        format!("{MAKER},{HANDLER}")
+    );
+    assert_eq!(flag_value(&mine, "--v8_url"), "ws://localhost:9000/api/ws");
+}
+
+#[test]
+fn a_trade_line_parses() {
+    let trade: Trade = serde_json::from_str(
+        r#"{"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","strikeE8":"1","priceE18":""}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            trade.source.as_str(),
+            trade.chain_id,
+            trade.buyer.as_str(),
+            trade.strike_e8.as_str()
+        ),
+        ("v8", 1, "0xb", "1")
+    );
 }

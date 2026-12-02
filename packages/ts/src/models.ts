@@ -88,6 +88,36 @@ export type RequestV2 = {
   legs: Array<Leg>;
 };
 
+/**
+ * A settled trade, one per stdout line of `tradesArgs`. On chain before it is
+ * sent. Strike, quantity and price come in both scales.
+ */
+export type Trade = {
+  /** v12: the websocket auction; v8: the premium rfq */
+  source: "v12" | "v8";
+  chainId: number;
+  txHash: HexString;
+  /** of the option */
+  buyer: HexString;
+  seller: HexString;
+  underlying: HexString;
+  collateral: HexString;
+  /** unix seconds */
+  expiry: number;
+  isPut: boolean;
+  strikeE8: string;
+  strikeE18: string;
+  quantityE8: string;
+  quantityE18: string;
+  /** premium per option; empty on a v8 trade whose premium asset is unknown */
+  priceE8: string;
+  priceE18: string;
+  /** in premium asset units */
+  totalPremium: string;
+  /** empty when unknown */
+  premiumAsset: HexString | "";
+};
+
 export type QuoteNotification = {
   rfqId: string;
   assetAddress: string;

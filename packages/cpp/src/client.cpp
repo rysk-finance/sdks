@@ -392,6 +392,19 @@ std::vector<std::string> Rysk::v8_execute_args(const std::string& quote_id,
   return v8("execute", {"--quote_id", quote_id, "--nonce", nonce}, url);
 }
 
+std::vector<std::string> Rysk::trades_args(const std::vector<std::string>& accounts,
+                                           std::optional<std::string> v8_url) const {
+  std::vector<std::string> args{"trades"};
+  pair(args, "--v12_url", url("trades"));
+  if (!accounts.empty()) {
+    std::string joined;
+    for (const auto& account : accounts) joined += (joined.empty() ? "" : ",") + account;
+    pair(args, "--accounts", joined);
+  }
+  if (v8_url && !v8_url->empty()) pair(args, "--v8_url", *v8_url);
+  return args;
+}
+
 // ---------------------------------------------------------------------- process
 
 Process::Process(std::unique_ptr<State> state) : state_(std::move(state)) {}

@@ -104,6 +104,34 @@ class RequestV2:
 
 
 @dataclass(frozen=True)
+class Trade:
+    """A settled trade, one per stdout line of trades_args. On chain before it
+    is sent. Strike, quantity and price come in both scales."""
+
+    source: Literal["v12", "v8"]  # v12: the websocket auction; v8: the premium rfq
+    chainId: int
+    txHash: str
+    buyer: str  # of the option
+    seller: str
+    underlying: str
+    collateral: str
+    expiry: int  # unix seconds
+    isPut: bool
+    strikeE8: str
+    strikeE18: str
+    quantityE8: str
+    quantityE18: str
+    priceE8: str  # premium per option; empty on a v8 trade whose premium asset is unknown
+    priceE18: str
+    totalPremium: str  # in premium asset units
+    premiumAsset: str  # empty when unknown
+
+    @staticmethod
+    def from_json(data: Union[str, bytes, Dict[str, Any]]) -> "Trade":
+        return _load(Trade, data)
+
+
+@dataclass(frozen=True)
 class Transfer:
     user: str
     amount: str

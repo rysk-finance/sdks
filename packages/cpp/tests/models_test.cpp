@@ -203,4 +203,20 @@ TEST(a_result_narrows_to_the_payload_or_gives_up) {
   CHECK(!Request::from_json(*res->result).has_value());
 }
 
+TEST(a_trade_line_parses_and_a_partial_one_does_not) {
+  auto line = Json::parse(R"({"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","seller":"0xc",
+    "underlying":"0xd","collateral":"0xe","expiry":1767225600,"isPut":true,
+    "strikeE8":"1","strikeE18":"10000000000","quantityE8":"1","quantityE18":"10000000000",
+    "priceE8":"","priceE18":"","totalPremium":"60000000","premiumAsset":""})");
+  CHECK(line.has_value());
+  if (!line) return;
+  auto trade = Trade::from_json(*line);
+  CHECK(trade.has_value());
+  if (!trade) return;
+  CHECK_EQ(trade->source, std::string("v8"));
+  CHECK_EQ(trade->expiry, std::int64_t(1767225600));
+  CHECK_EQ(trade->price_e18, std::string(""));
+  CHECK(!Trade::from_json(*Json::parse(R"({"source":"v12"})")).has_value());
+}
+
 HARNESS_MAIN()

@@ -146,6 +146,36 @@ pub struct RequestV2 {
     pub legs: Vec<Leg>,
 }
 
+/// A settled trade, one per stdout line of `trades_args`. On chain before it is
+/// sent. Strike, quantity and price come in both scales.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Trade {
+    /// `v12`: the websocket auction; `v8`: the premium rfq
+    pub source: String,
+    pub chain_id: i64,
+    pub tx_hash: String,
+    /// of the option
+    pub buyer: String,
+    pub seller: String,
+    pub underlying: String,
+    pub collateral: String,
+    /// unix seconds
+    pub expiry: i64,
+    pub is_put: bool,
+    pub strike_e8: String,
+    pub strike_e18: String,
+    pub quantity_e8: String,
+    pub quantity_e18: String,
+    /// premium per option; empty on a v8 trade whose premium asset is unknown
+    pub price_e8: String,
+    pub price_e18: String,
+    /// in premium asset units
+    pub total_premium: String,
+    /// empty when unknown
+    pub premium_asset: String,
+}
+
 /// Where your price stands, so you can re-quote rather than wait.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]

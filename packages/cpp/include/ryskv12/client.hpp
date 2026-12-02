@@ -180,6 +180,13 @@ class Rysk {
       const std::string& quote_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
 
+  /// Every settled v12 and v8 trade, one json `Trade` per stdout line: run it
+  /// with `run_lines`. `accounts` keeps the trades one of them bought or sold.
+  /// The v12 feed is this env's; `v8_url` defaults to the cli's (production).
+  std::vector<std::string> trades_args(
+      const std::vector<std::string>& accounts = {},
+      std::optional<std::string> v8_url = std::nullopt) const;
+
   /// Serialises (request id, quote) pairs into the json array
   /// `v8_quote_batch_args` reads, throwing on a domain the cli could not
   /// sign before anything is written.

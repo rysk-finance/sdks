@@ -405,6 +405,14 @@ static RequestV2 request_v2() {
   return r;
 }
 
+TEST(trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_asked) {
+  auto all = sdk().trades_args();
+  CHECK(all == std::vector<std::string>({"trades", "--v12_url", "wss://rip-testnet.rysk.finance/trades"}));
+  auto mine = sdk().trades_args({MAKER, HANDLER}, std::string("ws://localhost:9000/api/ws"));
+  CHECK_EQ(flag_value(mine, "--accounts"), std::string(MAKER) + "," + HANDLER);
+  CHECK_EQ(flag_value(mine, "--v8_url"), std::string("ws://localhost:9000/api/ws"));
+}
+
 TEST(turbo_request_spells_the_cli_flags_and_carries_the_legs_as_json) {
   auto args = sdk().turbo_request_args(request_v2());
   CHECK_EQ(args[0], std::string("turbo"));

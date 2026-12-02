@@ -13,7 +13,7 @@ mod nonce;
 pub use client::{send, Env, Rysk, RyskBuilder, RELEASES_URL};
 pub use error::Error;
 pub use models::{
-    ChainId, ErrorData, JsonRpcResponse, Leg, Quote, QuoteNotification, Request, RequestV2,
+    ChainId, ErrorData, JsonRpcResponse, Leg, Quote, QuoteNotification, Request, RequestV2, Trade,
     Transfer, TypedDataDomain,
 };
 pub use nonce::NonceCounter;

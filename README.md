@@ -25,6 +25,12 @@ How the two RFQ flows work end to end, whichever package you use:
 - [`docs/premium.md`](docs/premium.md): the HTTP premium RFQ. A pool opens
   requests, makers post signed quotes, and the pool takes one on chain.
 
+Every settled trade from both, already on chain, streams from `rysk trades`
+(`tradesArgs` / `trades_args` in the SDKs): one json trade per line, labelled
+`"source": "v12"` or `"v8"`, with strike, quantity and price in both e8 and
+e18. `--accounts 0xA,0xB` keeps only the trades those accounts bought or sold.
+It needs no key, and exits when either feed drops: rerun it to resume.
+
 Each SDK declares the oldest CLI it works with, and warns (or fails, under
 `strict_version`) when the binary it finds is older. Release the CLI before the
 SDK that requires it.

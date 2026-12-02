@@ -615,6 +615,21 @@ impl Rysk {
             url,
         )
     }
+
+    /// Every settled v12 and v8 trade, one json [`Trade`](crate::Trade) per
+    /// stdout line. `accounts` keeps the trades one of them bought or sold. The
+    /// v12 feed is this env's; `v8_url` defaults to the cli's (production).
+    pub fn trades_args(&self, accounts: &[&str], v8_url: Option<&str>) -> Vec<String> {
+        let mut args = vec!["trades".to_string()];
+        pair(&mut args, "--v12_url", self.url("trades"));
+        if !accounts.is_empty() {
+            pair(&mut args, "--accounts", accounts.join(","));
+        }
+        if let Some(url) = v8_url.filter(|u| !u.is_empty()) {
+            pair(&mut args, "--v8_url", url);
+        }
+        args
+    }
 }
 
 /// Turns a quote's domain into the cli's domain flags, rejecting one the cli

@@ -384,3 +384,12 @@ test("turbo quote and confirm pass json through, as a string or an object", () =
     assert.ok(!args.includes(""), `${args[1]} emits an empty arg`);
   }
 });
+
+test("trades follows this env's v12 feed and filters by account only when asked", () => {
+  const all = sdk().tradesArgs();
+  assert.deepEqual(all, ["trades", "--v12_url", "wss://rip-testnet.rysk.finance/trades"]);
+
+  const mine = sdk().tradesArgs([MAKER, HANDLER], "ws://localhost:9000/api/ws");
+  assert.equal(flagValue(mine, "--accounts"), `${MAKER},${HANDLER}`);
+  assert.equal(flagValue(mine, "--v8_url"), "ws://localhost:9000/api/ws");
+});

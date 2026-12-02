@@ -427,6 +427,21 @@ class Rysk {
     return this._v8("execute", url, "--quote_id", quoteId, "--nonce", nonce);
   }
 
+  /**
+   * Every settled v12 and v8 trade, one json `Trade` per stdout line: run it
+   * with `execute`. `accounts` keeps the trades one of them bought or sold.
+   * The v12 feed is this env's; `v8Url` defaults to the CLI's (production).
+   */
+  public tradesArgs(accounts: Array<string> = [], v8Url?: string) {
+    return [
+      "trades",
+      "--v12_url",
+      this._url("trades"),
+      ...(accounts.length ? ["--accounts", accounts.join(",")] : []),
+      ...(v8Url ? ["--v8_url", v8Url] : []),
+    ];
+  }
+
   public quoteArgs(rfqId: string, quote: Quote) {
     return [
       "v12",

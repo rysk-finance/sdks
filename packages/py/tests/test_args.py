@@ -11,6 +11,7 @@ from ryskV12.models import (
     Quote,
     Request,
     RequestV2,
+    Trade,
     Transfer,
     TypedDataDomain,
     is_error_data,
@@ -460,3 +461,16 @@ def test_turbo_quote_and_confirm_pass_json_through(sdk):
     for args in (from_dict, confirm, sdk.turbo_request_args(request_v2())):
         assert "test-key" not in args
         assert "" not in args
+
+
+def test_trades_follows_this_envs_v12_feed_and_filters_by_account_only_when_asked(sdk):
+    assert sdk.trades_args() == ["trades", "--v12_url", "wss://rip-testnet.rysk.finance/trades"]
+
+    mine = sdk.trades_args([MAKER, HANDLER], "ws://localhost:9000/api/ws")
+    assert flag_value(mine, "--accounts") == f"{MAKER},{HANDLER}"
+    assert flag_value(mine, "--v8_url") == "ws://localhost:9000/api/ws"
+
+
+def test_a_trade_line_parses():
+    trade = Trade.from_json('{"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","priceE18":""}')
+    assert (trade.source, trade.chainId, trade.buyer, trade.priceE18, trade.seller) == ("v8", 1, "0xb", "", None)

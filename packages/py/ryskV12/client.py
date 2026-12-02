@@ -349,6 +349,18 @@ class Rysk:
         settles it on chain, and the transaction hash is printed."""
         return self._v8("execute", url, "--quote_id", quote_id, "--nonce", nonce)
 
+    def trades_args(self, accounts: List[str] = [], v8_url: Optional[str] = None):
+        """Every settled v12 and v8 trade, one json Trade per stdout line: run it
+        with execute or execute_async. accounts keeps the trades one of them
+        bought or sold. The v12 feed is this env's; v8_url defaults to the
+        CLI's (production)."""
+        args = ["trades", "--v12_url", self._url("trades")]
+        if accounts:
+            args += ["--accounts", ",".join(accounts)]
+        if v8_url:
+            args += ["--v8_url", v8_url]
+        return args
+
     def quote_args(self, rfq_id: str, quote: Quote):
         base = [
             "v12",
