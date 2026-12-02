@@ -16,14 +16,14 @@ func TestRunCommands(t *testing.T) {
 		return nil
 	}
 
-	quote := `"quote","--rfq_id","%s","--asset","0x5555555555555555555555555555555555555555","--chain_id","84532","--expiry","1767225600","--maker","0x1111111111111111111111111111111111111111","--nonce","1","--price","1","--quantity","1","--strike","1","--valid_until","1767225600","--usd","0x2222222222222222222222222222222222222222","--collateral","0x2222222222222222222222222222222222222222"`
+	quote := `"v12","quote","--rfq_id","%s","--asset","0x5555555555555555555555555555555555555555","--chain_id","84532","--expiry","1767225600","--maker","0x1111111111111111111111111111111111111111","--nonce","1","--price","1","--quantity","1","--strike","1","--valid_until","1767225600","--usd","0x2222222222222222222222222222222222222222","--collateral","0x2222222222222222222222222222222222222222"`
 	lines := []string{
 		"[" + strings.Replace(quote, "%s", "first", 1) + `,"--is_put"]`,
 		"not json",
-		`["quote","--rfq_id","missing-flags"]`,
-		`["connect","--url","ws://nowhere"]`, // only the channel commands run here
+		`["v12","quote","--rfq_id","missing-flags"]`,
+		`["v12","connect","--url","ws://nowhere"]`, // only the channel commands run here
 		"[" + strings.Replace(quote, "%s", "second", 1) + "]",
-		`["balances","--account","0xABC"]`,
+		`["v12","balances","--account","0xABC"]`,
 	}
 	out, _ := captureStdout(t, func() error {
 		runCommands(strings.NewReader(strings.Join(lines, "\n")))

@@ -22,7 +22,7 @@ const ASSET = "0x98d56648c9b7f3cb49531f4135115b5000ab1733";
 const sdk = () => {
   const instance = Object.create(Rysk.prototype);
   instance._env = Env.TESTNET;
-  instance._cli_path = "./ryskV12";
+  instance._cli_path = "./rysk";
   instance._private_key = "test-key";
   return instance;
 };
@@ -79,14 +79,14 @@ test("no arg builder carries the private key", () => {
       nonce: "1",
     }),
     rysk.quoteArgs("rfq", quote()),
-    rysk.premiumRequestsArgs(MAKER),
-    rysk.premiumQuotesArgs(MAKER),
-    rysk.premiumQuoteStatusArgs("id"),
-    rysk.premiumQuoteBatchArgs("batch.json"),
-    rysk.premiumCancelArgs("id", 84532, "43"),
-    rysk.premiumRequestArgs("requests.json", 84532, "44"),
-    rysk.premiumCancelRequestArgs("id", 84532, "45"),
-    rysk.premiumExecuteArgs("7", "46"),
+    rysk.v8RequestsArgs(MAKER),
+    rysk.v8QuotesArgs(MAKER),
+    rysk.v8QuoteStatusArgs("id"),
+    rysk.v8QuoteBatchArgs("batch.json"),
+    rysk.v8CancelArgs("id", 84532, "43"),
+    rysk.v8RequestArgs("requests.json", 84532, "44"),
+    rysk.v8CancelRequestArgs("id", 84532, "45"),
+    rysk.v8ExecuteArgs("7", "46"),
     rysk.willRedeemArgs(84532, MAKER, ASSET, true, "1"),
     rysk.selfRedeemArgs(84532, "1"),
   ];
@@ -99,7 +99,7 @@ test("no arg builder carries the private key", () => {
 
 test("connect addresses the env url", () => {
   assert.deepEqual(sdk().connectArgs("maker"), [
-    "connect",
+    "v12", "connect",
     "--url",
     "wss://rip-testnet.rysk.finance/maker",
   ]);
@@ -154,16 +154,16 @@ test("quote sends the premium asset only when it is set", () => {
 
 test("premium url is only passed when given", () => {
   const rysk = sdk();
-  assert.ok(!rysk.premiumRequestsArgs(MAKER).includes("--url"));
+  assert.ok(!rysk.v8RequestsArgs(MAKER).includes("--url"));
   assert.equal(
-    flagValue(rysk.premiumRequestsArgs(MAKER, "http://localhost:8080"), "--url"),
+    flagValue(rysk.v8RequestsArgs(MAKER, "http://localhost:8080"), "--url"),
     "http://localhost:8080",
   );
 });
 
 test("a domain the cli cannot sign is rejected before spawning", () => {
   const rysk = sdk();
-  const batch = (domain) => rysk.premiumQuoteBatch([{ requestId: "req", quote: quote({ domain }) }]);
+  const batch = (domain) => rysk.v8QuoteBatch([{ requestId: "req", quote: quote({ domain }) }]);
 
   assert.throws(() => batch(undefined), /missing verifyingContract/);
   assert.throws(() => batch({ verifyingContract: HANDLER, salt: "0x01" }), /salt is not supported/);
@@ -185,9 +185,9 @@ test("websocket quote takes the domain all or nothing", () => {
   assert.equal(flagValue(args, "--domain_verifying_contract"), HANDLER);
 });
 
-test("premiumQuoteBatch serialises entries the cli can read", () => {
+test("v8QuoteBatch serialises entries the cli can read", () => {
   const batch = JSON.parse(
-    sdk().premiumQuoteBatch([
+    sdk().v8QuoteBatch([
       { requestId: "req-0", quote: quote({ domain: { verifyingContract: HANDLER } }) },
       { requestId: "req-1", quote: quote({ nonce: "43", domain: { verifyingContract: HANDLER } }) },
     ]),
@@ -200,9 +200,9 @@ test("premiumQuoteBatch serialises entries the cli can read", () => {
   assert.equal(batch[0].assetAddress, ASSET);
 });
 
-test("premiumQuoteBatch refuses an entry it could not sign", () => {
+test("v8QuoteBatch refuses an entry it could not sign", () => {
   assert.throws(
-    () => sdk().premiumQuoteBatch([{ requestId: "req", quote: quote() }]),
+    () => sdk().v8QuoteBatch([{ requestId: "req", quote: quote() }]),
     /missing verifyingContract/,
   );
 });
@@ -322,20 +322,65 @@ test("an error carries its free form data through", () => {
 test("will_redeem and self-redeem spell the cli's flags", () => {
   const rysk = sdk();
   assert.deepEqual(rysk.willRedeemArgs(84532, MAKER, ASSET, true, "7"), [
-    "will_redeem", "--chain_id", "84532", "--account", MAKER, "--otoken", ASSET, "--nonce", "7", "--will_redeem",
+    "v12", "will_redeem", "--chain_id", "84532", "--account", MAKER, "--otoken", ASSET, "--nonce", "7", "--will_redeem",
   ]);
   assert.ok(!rysk.willRedeemArgs(84532, MAKER, ASSET, false, "7").includes("--will_redeem"));
   assert.deepEqual(rysk.selfRedeemArgs(84532, "8"), [
-    "self-redeem", "--url", "https://rip-testnet.rysk.finance", "--chain_id", "84532", "--nonce", "8",
+    "v12", "self-redeem", "--url", "https://rip-testnet.rysk.finance", "--chain_id", "84532", "--nonce", "8",
   ]);
-  assert.deepEqual(rysk.selfRedeemArgs(84532, "8", 1767225600, [ASSET, MAKER], "http://x").slice(2), [
+  assert.deepEqual(rysk.selfRedeemArgs(84532, "8", 1767225600, [ASSET, MAKER], "http://x").slice(3), [
     "http://x", "--chain_id", "84532", "--nonce", "8", "--expiry", "1767225600", "--exclude_assets", `${ASSET},${MAKER}`,
   ]);
 });
 
 test("premium trades filters only when given", () => {
-  assert.deepEqual(sdk().premiumTradesArgs(MAKER), ["premium", "trades", "--account", MAKER]);
-  assert.deepEqual(sdk().premiumTradesArgs(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x"), [
-    "premium", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
+  assert.deepEqual(sdk().v8TradesArgs(MAKER), ["v8", "trades", "--account", MAKER]);
+  assert.deepEqual(sdk().v8TradesArgs(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x"), [
+    "v8", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
   ]);
+});
+
+const LEGS = [
+  { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: ASSET },
+  { strike: "280000000000", isPut: true, isTakerBuy: true, collateralAsset: ASSET },
+];
+
+const requestV2 = (extra = {}) => ({
+  chainId: 84532,
+  underlyingAsset: HANDLER,
+  strikeAsset: ASSET,
+  expiry: 1767225600,
+  quantity: "1000000000000000000",
+  taker: MAKER,
+  legs: LEGS,
+  ...extra,
+});
+
+test("turbo request spells the cli's flags and carries the legs as json", () => {
+  const args = sdk().turboRequestArgs(requestV2());
+  assert.deepEqual(args.slice(0, 2), ["turbo", "request"]);
+  assert.equal(flagValue(args, "--underlying"), HANDLER);
+  assert.equal(flagValue(args, "--strike_asset"), ASSET);
+  assert.deepEqual(JSON.parse(flagValue(args, "--legs")), LEGS);
+  assert.ok(!args.includes("--taker_pays"));
+  assert.ok(sdk().turboRequestArgs(requestV2({ takerPays: true })).includes("--taker_pays"));
+});
+
+test("turbo quote and confirm pass json through, as a string or an object", () => {
+  const rfq = { chainId: 84532, legs: LEGS };
+  const rysk = sdk();
+  const fromObject = rysk.turboQuoteArgs("rfq-1", rfq, MAKER, "1", "42", 1767139500);
+  const fromString = rysk.turboQuoteArgs("rfq-1", JSON.stringify(rfq), MAKER, "1", "42", 1767139500);
+  assert.deepEqual(fromObject, fromString);
+  assert.deepEqual(fromObject.slice(0, 4), ["turbo", "quote", "--rfq_id", "rfq-1"]);
+  assert.equal(flagValue(fromObject, "--valid_until"), "1767139500");
+
+  const confirm = rysk.turboConfirmArgs({ signature: "0x1" }, "7");
+  assert.deepEqual(confirm, ["turbo", "confirm", "--quote", '{"signature":"0x1"}', "--nonce", "7"]);
+  assert.equal(flagValue(rysk.turboConfirmArgs("{}", "7", "http://api"), "--api_url"), "http://api");
+
+  for (const args of [fromObject, confirm, rysk.turboRequestArgs(requestV2())]) {
+    assert.ok(!args.includes("test-key"), `${args[1]} leaks the key`);
+    assert.ok(!args.includes(""), `${args[1]} emits an empty arg`);
+  }
 });

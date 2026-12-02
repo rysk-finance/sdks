@@ -163,6 +163,17 @@ std::optional<Request> Request::parse(std::string_view text) {
 
 // ---------------------------------------------------------------------- Quote
 
+Json Leg::to_json() const {
+  Json::Object object;
+  object["strike"] = Json(strike);
+  object["isPut"] = Json(is_put);
+  object["isTakerBuy"] = Json(is_taker_buy);
+  object["collateralAsset"] = Json(collateral_asset);
+  // left for the server to set rather than sent as null
+  put(object, "collateralAmount", collateral_amount);
+  return Json(std::move(object));
+}
+
 Json Quote::to_json() const {
   Json::Object object;
   object["assetAddress"] = Json(asset_address);

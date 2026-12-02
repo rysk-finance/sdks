@@ -80,6 +80,30 @@ struct Quote {
   Json to_json() const;
 };
 
+/// One option of a turbo strategy. The server sets `collateral_amount` and the
+/// leg order.
+struct Leg {
+  std::string strike;  ///< 1e8
+  bool is_put = false;
+  bool is_taker_buy = false;
+  std::string collateral_asset;
+  std::optional<std::string> collateral_amount;
+
+  Json to_json() const;
+};
+
+/// A turbo strategy rfq, as a taker opens it.
+struct RequestV2 {
+  std::int64_t chain_id = 0;
+  std::string underlying_asset;
+  std::string strike_asset;
+  std::int64_t expiry = 0;  ///< unix seconds, shared by every leg
+  std::string quantity;     ///< strategy units, 1e18
+  std::string taker;
+  bool taker_pays = false;  ///< true exactly on a debit spread
+  std::vector<Leg> legs;
+};
+
 /// Where your price stands, so you can re-quote rather than wait.
 struct QuoteNotification {
   std::string rfq_id;

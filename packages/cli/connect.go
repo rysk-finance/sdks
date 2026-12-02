@@ -40,14 +40,20 @@ var send = func(payload any) error {
 }
 
 // channelApp runs the commands connect reads from stdin: only the ones that
-// write to the websocket.
+// write to the websocket, under the same namespaces as on the command line.
 var channelApp = &Command{
-	Name: "ryskV12",
+	Name: "rysk",
 	Subcommands: []*Command{
-		// maker
-		balancesAction, positionsAction, quoteAction, transferAction, willRedeemAction,
-		// taker
-		inventoryAction, requestAction, confirmAction,
+		{
+			Name: "v12",
+			Subcommands: []*Command{
+				// maker
+				balancesAction, positionsAction, quoteAction, transferAction, willRedeemAction,
+				// taker
+				inventoryAction, requestAction, confirmAction,
+			},
+		},
+		turboAction,
 	},
 }
 
@@ -86,7 +92,7 @@ func connect(c *Context) error {
 }
 
 // runCommands runs each line of r - a json array of args, as they would follow
-// `ryskV12` on the command line - in order, in this process.
+// `rysk` on the command line - in order, in this process.
 func runCommands(r io.Reader) {
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
@@ -101,7 +107,7 @@ func runCommands(r io.Reader) {
 			out, _ := json.Marshal(JsonRPCResponse{
 				JsonRPC: "2.0",
 				ID:      commandID(args),
-				Error:   &ErrorData{Code: -32602, Message: fmt.Sprintf("%s: %v", args[0], err)},
+				Error:   &ErrorData{Code: -32602, Message: fmt.Sprintf("%s: %v", unprefixed(args)[0], err)},
 			})
 			printLine(out)
 		}
@@ -126,6 +132,7 @@ func printLine(msg []byte) {
 // commandID is the id the server answers a command under: the rfq for a quote,
 // the method otherwise.
 func commandID(args []string) string {
+	args = unprefixed(args)
 	for i, arg := range args {
 		name, value, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
 		if name != "rfq_id" {
@@ -139,6 +146,14 @@ func commandID(args []string) string {
 		}
 	}
 	return args[0]
+}
+
+// unprefixed drops the namespace, leaving the method first.
+func unprefixed(args []string) []string {
+	if (args[0] == "v12" || args[0] == "turbo") && len(args) > 1 {
+		return args[1:]
+	}
+	return args
 }
 
 func listenMessages(conn *websocket.Conn) {

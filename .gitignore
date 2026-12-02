@@ -26,7 +26,7 @@ build/
 .ruff_cache/
 
 # Go / CLI build output
-packages/cli/ryskV12-*
+packages/cli/rysk-*
 # `go build ./...` inside packages/cli emits a binary named after the dir
 /packages/cli/cli
 
@@ -35,13 +35,13 @@ packages/cli/ryskV12-*
 
 # CLI binaries dropped into the SDK packages by `make dev-bin`
 # (packages/py/ryskV12 is the python package itself, hence the exact names)
-/packages/ts/ryskV12
-/packages/py/ryskV12cli
+/packages/ts/rysk
+/packages/py/rysk
 
 # Rust
 target/
-/packages/rs/ryskV12
+/packages/rs/rysk
 
 # C++
 /packages/cpp/build/
-/packages/cpp/ryskV12
+/packages/cpp/rysk

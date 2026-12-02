@@ -2,7 +2,7 @@ import { ChildProcess, exec, spawn } from "child_process";
 import { EventEmitter } from "events";
 import { createInterface } from "readline";
 
-import { HexString, Quote, Transfer } from "./models.js";
+import { HexString, Quote, RequestV2, Transfer } from "./models.js";
 
 class CliWebSocket extends EventEmitter {
   private _closed = false;
@@ -85,7 +85,7 @@ class Rysk {
   private _env: Env;
   private _cli_path: string;
   private _private_key: string;
-  private _minSdkVersion: string = "5.3.0";
+  private _minSdkVersion: string = "5.4.0";
   private _strictVersion: boolean;
 
   /**
@@ -94,11 +94,11 @@ class Rysk {
   constructor(
     env: Env,
     privateKey: string,
-    v12CliPath: string = "./ryskV12",
+    cliPath: string = "./rysk",
     strictVersion: boolean = false,
   ) {
     this._env = env;
-    this._cli_path = v12CliPath;
+    this._cli_path = cliPath;
     this._private_key = privateKey;
     this._strictVersion = strictVersion;
     this._sdkVersionCheck();
@@ -166,7 +166,7 @@ class Rysk {
    * with `close`.
    */
   public connectArgs(uri: string) {
-    return ["connect", "--url", this._url(uri)];
+    return ["v12", "connect", "--url", this._url(uri)];
   }
 
   /**
@@ -180,6 +180,7 @@ class Rysk {
     asset?: HexString,
   ) {
     return [
+      "v12",
       "approve",
       "--chain_id",
       chainId.toString(),
@@ -192,11 +193,12 @@ class Rysk {
   }
 
   public balancesArgs(account: string) {
-    return ["balances", "--account", account];
+    return ["v12", "balances", "--account", account];
   }
 
   public transferArgs(transfer: Transfer) {
     return [
+      "v12",
       "transfer",
       "--chain_id",
       transfer.chain_id.toString(),
@@ -213,7 +215,7 @@ class Rysk {
   }
 
   public positionsArgs(account: string) {
-    return ["positions", "--account", account];
+    return ["v12", "positions", "--account", account];
   }
 
   /**
@@ -228,6 +230,7 @@ class Rysk {
     nonce: string,
   ) {
     return [
+      "v12",
       "will_redeem",
       "--chain_id",
       chainId.toString(),
@@ -254,6 +257,7 @@ class Rysk {
     url?: string,
   ) {
     return [
+      "v12",
       "self-redeem",
       "--url",
       url ?? BASE_URLS[this._env].replace(/^ws/, "http").replace(/\/$/, ""),
@@ -311,23 +315,23 @@ class Rysk {
    * Base url of the premium rfq api. Left out of the args when not given, so the
    * CLI's own default (production) applies; pass it for a local or staging api.
    */
-  private _premium(cmd: string, url: string | undefined, ...flags: string[]) {
-    return ["premium", cmd, ...flags, ...(url ? ["--url", url] : [])];
+  private _v8(cmd: string, url: string | undefined, ...flags: string[]) {
+    return ["v8", cmd, ...flags, ...(url ? ["--url", url] : [])];
   }
 
   /** Requests this maker may quote, each carrying the domain to sign against. */
-  public premiumRequestsArgs(maker: string, url?: string) {
-    return this._premium("requests", url, "--maker", maker);
+  public v8RequestsArgs(maker: string, url?: string) {
+    return this._v8("requests", url, "--maker", maker);
   }
 
   /** This maker's live quotes - the only place quote ids come from. */
-  public premiumQuotesArgs(maker: string, url?: string) {
-    return this._premium("quotes", url, "--maker", maker);
+  public v8QuotesArgs(maker: string, url?: string) {
+    return this._v8("quotes", url, "--maker", maker);
   }
 
   /** An account's settled trades, newest first, indexed from the chain: how a maker learns which of its quotes were filled. */
-  public premiumTradesArgs(account: string, chainId?: number, pool?: string, url?: string) {
-    return this._premium(
+  public v8TradesArgs(account: string, chainId?: number, pool?: string, url?: string) {
+    return this._v8(
       "trades",
       url,
       "--account",
@@ -338,23 +342,23 @@ class Rysk {
   }
 
   /** One quote by id, whatever its status. */
-  public premiumQuoteStatusArgs(id: string, url?: string) {
-    return this._premium("quote-status", url, "--id", id);
+  public v8QuoteStatusArgs(id: string, url?: string) {
+    return this._v8("quote-status", url, "--id", id);
   }
 
   /**
    * Posts a batch of quotes in one call, reading them from `source` - a file
-   * path, or "-" for stdin. Build the file with `premiumQuoteBatch`.
+   * path, or "-" for stdin. Build the file with `v8QuoteBatch`.
    */
-  public premiumQuoteBatchArgs(source: string, url?: string) {
-    return this._premium("quote", url, "--batch", source);
+  public v8QuoteBatchArgs(source: string, url?: string) {
+    return this._v8("quote", url, "--batch", source);
   }
 
   /**
-   * Serialises quotes into the json array `premiumQuoteBatchArgs` reads, failing
+   * Serialises quotes into the json array `v8QuoteBatchArgs` reads, failing
    * on a domain the CLI could not sign before anything is written.
    */
-  public premiumQuoteBatch(quotes: Array<{ requestId: string; quote: Quote }>) {
+  public v8QuoteBatch(quotes: Array<{ requestId: string; quote: Quote }>) {
     return JSON.stringify(
       quotes.map(({ requestId, quote }) => {
         this._domainArgs(quote, true);
@@ -367,18 +371,18 @@ class Rysk {
    * Pulls one of this maker's quotes. The nonce is spent once and shares its
    * keyspace with quote nonces, so draw it from the same counter.
    */
-  public premiumCancelArgs(
+  public v8CancelArgs(
     id: string,
     chainId: number,
     nonce: string,
     url?: string,
   ) {
-    return this._premium("cancel", url, "--id", id, "--chain_id", chainId.toString(), "--nonce", nonce);
+    return this._v8("cancel", url, "--id", id, "--chain_id", chainId.toString(), "--nonce", nonce);
   }
 
   /** Taker: the pools requests can be opened on. */
-  public premiumPoolsArgs(url?: string) {
-    return this._premium("pools", url);
+  public v8PoolsArgs(url?: string) {
+    return this._v8("pools", url);
   }
 
   /**
@@ -386,45 +390,46 @@ class Rysk {
    * as a file path or "-" for stdin. This key has to be an rfq signer on each
    * request's pool (its `taker`); the nonce authenticates the post.
    */
-  public premiumRequestArgs(
+  public v8RequestArgs(
     source: string,
     chainId: number,
     nonce: string,
     url?: string,
   ) {
-    return this._premium("request", url, "--batch", source, "--chain_id", chainId.toString(), "--nonce", nonce);
+    return this._v8("request", url, "--batch", source, "--chain_id", chainId.toString(), "--nonce", nonce);
   }
 
   /** Taker: a pool's live requests. */
-  public premiumTakerRequestsArgs(taker: string, url?: string) {
-    return this._premium("taker-requests", url, "--taker", taker);
+  public v8TakerRequestsArgs(taker: string, url?: string) {
+    return this._v8("taker-requests", url, "--taker", taker);
   }
 
   /** Taker: the live quotes on one request. */
-  public premiumRequestQuotesArgs(id: string, url?: string) {
-    return this._premium("request-quotes", url, "--id", id);
+  public v8RequestQuotesArgs(id: string, url?: string) {
+    return this._v8("request-quotes", url, "--id", id);
   }
 
   /** Taker: cancels a request and every quote on it. */
-  public premiumCancelRequestArgs(
+  public v8CancelRequestArgs(
     id: string,
     chainId: number,
     nonce: string,
     url?: string,
   ) {
-    return this._premium("cancel-request", url, "--id", id, "--chain_id", chainId.toString(), "--nonce", nonce);
+    return this._v8("cancel-request", url, "--id", id, "--chain_id", chainId.toString(), "--nonce", nonce);
   }
 
   /**
    * Taker: takes a quote by id. The CLI signs the confirmation and the api
    * settles it on chain; it prints the transaction hash.
    */
-  public premiumExecuteArgs(quoteId: string, nonce: string, url?: string) {
-    return this._premium("execute", url, "--quote_id", quoteId, "--nonce", nonce);
+  public v8ExecuteArgs(quoteId: string, nonce: string, url?: string) {
+    return this._v8("execute", url, "--quote_id", quoteId, "--nonce", nonce);
   }
 
   public quoteArgs(rfqId: string, quote: Quote) {
     return [
+      "v12",
       "quote",
       "--rfq_id",
       rfqId,
@@ -454,6 +459,78 @@ class Rysk {
       ...this._domainArgs(quote),
       ...(quote.isPut ? ["--is_put"] : []),
       ...(quote.isTakerBuy ? ["--is_taker_buy"] : []),
+    ];
+  }
+
+  /**
+   * Taker, turbo: opens a strategy rfq on the taker endpoint. The answer, under id
+   * `request`, is the winning quote.
+   */
+  public turboRequestArgs(request: RequestV2) {
+    return [
+      "turbo",
+      "request",
+      "--chain_id",
+      request.chainId.toString(),
+      "--underlying",
+      request.underlyingAsset,
+      "--strike_asset",
+      request.strikeAsset,
+      "--expiry",
+      request.expiry.toString(),
+      "--quantity",
+      request.quantity,
+      "--taker",
+      request.taker,
+      "--legs",
+      JSON.stringify(request.legs),
+      ...(request.takerPays ? ["--taker_pays"] : []),
+    ];
+  }
+
+  /**
+   * Maker, turbo: bids on a strategy rfq. `rfq` is the broadcast's `result`, as
+   * received; the CLI signs its legs verbatim.
+   */
+  public turboQuoteArgs(
+    rfqId: string,
+    rfq: string | object,
+    maker: HexString,
+    price: string,
+    nonce: string,
+    validUntil: number,
+  ) {
+    return [
+      "turbo",
+      "quote",
+      "--rfq_id",
+      rfqId,
+      "--rfq",
+      typeof rfq === "string" ? rfq : JSON.stringify(rfq),
+      "--maker",
+      maker,
+      "--price",
+      price,
+      "--nonce",
+      nonce,
+      "--valid_until",
+      validUntil.toString(),
+    ];
+  }
+
+  /**
+   * Taker, turbo: takes the quote a strategy rfq won, as the request's answer
+   * carried it. `apiUrl`, for the gas fee, defaults to the connect's host.
+   */
+  public turboConfirmArgs(quote: string | object, nonce: string, apiUrl?: string) {
+    return [
+      "turbo",
+      "confirm",
+      "--quote",
+      typeof quote === "string" ? quote : JSON.stringify(quote),
+      "--nonce",
+      nonce,
+      ...(apiUrl ? ["--api_url", apiUrl] : []),
     ];
   }
 }

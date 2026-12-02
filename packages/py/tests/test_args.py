@@ -7,8 +7,10 @@ from ryskV12.client import Env, Rysk, _parse_version
 from ryskV12.models import (
     ErrorData,
     JSONRPCResponse,
+    Leg,
     Quote,
     Request,
+    RequestV2,
     Transfer,
     TypedDataDomain,
     is_error_data,
@@ -30,7 +32,7 @@ def sdk():
     """A SDK whose constructor does not shell out to a CLI that may not exist."""
     instance = Rysk.__new__(Rysk)
     instance._env = Env.TESTNET
-    instance._cli_path = "./ryskV12"
+    instance._cli_path = "./rysk"
     instance._private_key = "test-key"
     instance._strict_version = False
     return instance
@@ -87,17 +89,17 @@ def test_no_arg_builder_carries_the_private_key(sdk):
         sdk.positions_args(MAKER),
         sdk.transfer_args(transfer),
         sdk.quote_args("rfq", quote()),
-        sdk.premium_requests_args(MAKER),
-        sdk.premium_quotes_args(MAKER),
-        sdk.premium_quote_status_args("id"),
-        sdk.premium_quote_batch_args("batch.json"),
-        sdk.premium_cancel_args("id", 84532, "43"),
-        sdk.premium_pools_args(),
-        sdk.premium_request_args("requests.json", 84532, "43"),
-        sdk.premium_taker_requests_args(MAKER),
-        sdk.premium_request_quotes_args("id"),
-        sdk.premium_cancel_request_args("id", 84532, "43"),
-        sdk.premium_execute_args("id", "43"),
+        sdk.v8_requests_args(MAKER),
+        sdk.v8_quotes_args(MAKER),
+        sdk.v8_quote_status_args("id"),
+        sdk.v8_quote_batch_args("batch.json"),
+        sdk.v8_cancel_args("id", 84532, "43"),
+        sdk.v8_pools_args(),
+        sdk.v8_request_args("requests.json", 84532, "43"),
+        sdk.v8_taker_requests_args(MAKER),
+        sdk.v8_request_quotes_args("id"),
+        sdk.v8_cancel_request_args("id", 84532, "43"),
+        sdk.v8_execute_args("id", "43"),
         sdk.will_redeem_args(84532, MAKER, ASSET, True, "1"),
         sdk.self_redeem_args(84532, "1"),
     ]
@@ -109,7 +111,7 @@ def test_no_arg_builder_carries_the_private_key(sdk):
 
 def test_connect(sdk):
     assert sdk.connect_args("maker") == [
-        "connect",
+        "v12", "connect",
         "--url",
         "wss://rip-testnet.rysk.finance/maker",
     ]
@@ -117,7 +119,7 @@ def test_connect(sdk):
 
 def test_send_writes_one_json_line_per_command():
     """cat stands in for connect: whatever send writes comes straight back."""
-    sdk = Rysk(Env.TESTNET, "test-key", v12_cli_path="cat")
+    sdk = Rysk(Env.TESTNET, "test-key", cli_path="cat")
     args = sdk.balances_args(MAKER)
 
     proc = sdk.execute([])
@@ -158,24 +160,24 @@ def test_quote_sends_premium_asset_only_when_set(sdk):
 
 
 def test_premium_url_only_passed_when_given(sdk):
-    assert "--url" not in sdk.premium_requests_args(MAKER)
-    args = sdk.premium_requests_args(MAKER, "http://localhost:8080")
+    assert "--url" not in sdk.v8_requests_args(MAKER)
+    args = sdk.v8_requests_args(MAKER, "http://localhost:8080")
     assert flag_value(args, "--url") == "http://localhost:8080"
 
 
 def test_premium_taker_builders(sdk):
     url = "http://localhost:8080"
-    assert sdk.premium_pools_args() == ["premium", "pools"]
-    assert sdk.premium_request_args("-", 84532, "43", url) == [
-        "premium", "request", "--batch", "-", "--chain_id", "84532", "--nonce", "43", "--url", url,
+    assert sdk.v8_pools_args() == ["v8", "pools"]
+    assert sdk.v8_request_args("-", 84532, "43", url) == [
+        "v8", "request", "--batch", "-", "--chain_id", "84532", "--nonce", "43", "--url", url,
     ]
-    assert sdk.premium_taker_requests_args(MAKER) == ["premium", "taker-requests", "--taker", MAKER]
-    assert sdk.premium_request_quotes_args("r1") == ["premium", "request-quotes", "--id", "r1"]
-    assert sdk.premium_cancel_request_args("r1", 84532, "43") == [
-        "premium", "cancel-request", "--id", "r1", "--chain_id", "84532", "--nonce", "43",
+    assert sdk.v8_taker_requests_args(MAKER) == ["v8", "taker-requests", "--taker", MAKER]
+    assert sdk.v8_request_quotes_args("r1") == ["v8", "request-quotes", "--id", "r1"]
+    assert sdk.v8_cancel_request_args("r1", 84532, "43") == [
+        "v8", "cancel-request", "--id", "r1", "--chain_id", "84532", "--nonce", "43",
     ]
-    assert sdk.premium_execute_args("q1", "43", url) == [
-        "premium", "execute", "--quote_id", "q1", "--nonce", "43", "--url", url,
+    assert sdk.v8_execute_args("q1", "43", url) == [
+        "v8", "execute", "--quote_id", "q1", "--nonce", "43", "--url", url,
     ]
 
 
@@ -195,12 +197,12 @@ def test_premium_taker_builders(sdk):
 )
 def test_premium_rejects_unsignable_domains(sdk, domain, message):
     with pytest.raises(ValueError, match=message):
-        sdk.premium_quote_batch([("req", quote(domain=domain))])
+        sdk.v8_quote_batch([("req", quote(domain=domain))])
 
 
 def test_premium_accepts_a_matching_hex_chain_id(sdk):
     domain = TypedDataDomain(verifyingContract=HANDLER, chainId="0x14a34")
-    assert sdk.premium_quote_batch([("req", quote(domain=domain))])
+    assert sdk.v8_quote_batch([("req", quote(domain=domain))])
 
 
 def test_websocket_quote_needs_a_whole_domain(sdk):
@@ -211,7 +213,7 @@ def test_websocket_quote_needs_a_whole_domain(sdk):
 def test_premium_quote_batch_serialises_entries(sdk):
     domain = TypedDataDomain(verifyingContract=HANDLER)
     batch = json.loads(
-        sdk.premium_quote_batch(
+        sdk.v8_quote_batch(
             [("req-0", quote(domain=domain)), ("req-1", quote(nonce="43", domain=domain))]
         )
     )
@@ -225,7 +227,7 @@ def test_premium_quote_batch_serialises_entries(sdk):
 
 def test_premium_quote_batch_refuses_unsignable_entries(sdk):
     with pytest.raises(ValueError, match="missing verifyingContract"):
-        sdk.premium_quote_batch([("req", quote())])
+        sdk.v8_quote_batch([("req", quote())])
 
 
 def test_nonce_counter_never_repeats_or_rewinds(tmp_path):
@@ -392,19 +394,69 @@ def test_a_successful_call_has_no_error():
 
 def test_will_redeem_and_self_redeem(sdk):
     assert sdk.will_redeem_args(84532, MAKER, ASSET, True, "7") == [
-        "will_redeem", "--chain_id", "84532", "--account", MAKER, "--otoken", ASSET, "--nonce", "7", "--will_redeem",
+        "v12", "will_redeem", "--chain_id", "84532", "--account", MAKER, "--otoken", ASSET, "--nonce", "7", "--will_redeem",
     ]
     assert "--will_redeem" not in sdk.will_redeem_args(84532, MAKER, ASSET, False, "7")
     assert sdk.self_redeem_args(84532, "8") == [
-        "self-redeem", "--url", "https://rip-testnet.rysk.finance", "--chain_id", "84532", "--nonce", "8",
+        "v12", "self-redeem", "--url", "https://rip-testnet.rysk.finance", "--chain_id", "84532", "--nonce", "8",
     ]
-    assert sdk.self_redeem_args(84532, "8", 1767225600, [ASSET, MAKER], "http://x")[2:] == [
+    assert sdk.self_redeem_args(84532, "8", 1767225600, [ASSET, MAKER], "http://x")[3:] == [
         "http://x", "--chain_id", "84532", "--nonce", "8", "--expiry", "1767225600", "--exclude_assets", f"{ASSET},{MAKER}",
     ]
 
 
 def test_premium_trades_filters_only_when_given(sdk):
-    assert sdk.premium_trades_args(MAKER) == ["premium", "trades", "--account", MAKER]
-    assert sdk.premium_trades_args(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x") == [
-        "premium", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
+    assert sdk.v8_trades_args(MAKER) == ["v8", "trades", "--account", MAKER]
+    assert sdk.v8_trades_args(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x") == [
+        "v8", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
     ]
+
+
+LEGS = [
+    Leg(strike="300000000000", isPut=True, isTakerBuy=False, collateralAsset=ASSET),
+    Leg(strike="280000000000", isPut=True, isTakerBuy=True, collateralAsset=ASSET),
+]
+
+
+def request_v2(**overrides) -> RequestV2:
+    fields = dict(
+        chainId=84532,
+        underlyingAsset=HANDLER,
+        strikeAsset=ASSET,
+        expiry=1767225600,
+        quantity="1000000000000000000",
+        taker=MAKER,
+        legs=LEGS,
+    )
+    fields.update(overrides)
+    return RequestV2(**fields)
+
+
+def test_turbo_request_spells_the_cli_flags_and_carries_the_legs_as_json(sdk):
+    args = sdk.turbo_request_args(request_v2())
+    assert args[:2] == ["turbo", "request"]
+    assert flag_value(args, "--underlying") == HANDLER
+    assert flag_value(args, "--strike_asset") == ASSET
+    # an unset collateralAmount is left for the server, not sent as null
+    assert json.loads(flag_value(args, "--legs")) == [
+        {"strike": "300000000000", "isPut": True, "isTakerBuy": False, "collateralAsset": ASSET},
+        {"strike": "280000000000", "isPut": True, "isTakerBuy": True, "collateralAsset": ASSET},
+    ]
+    assert "--taker_pays" not in args
+    assert "--taker_pays" in sdk.turbo_request_args(request_v2(takerPays=True))
+
+
+def test_turbo_quote_and_confirm_pass_json_through(sdk):
+    rfq = {"chainId": 84532, "legs": []}
+    from_dict = sdk.turbo_quote_args("rfq-1", rfq, MAKER, "1", "42", 1767139500)
+    assert from_dict == sdk.turbo_quote_args("rfq-1", json.dumps(rfq), MAKER, "1", "42", 1767139500)
+    assert from_dict[:4] == ["turbo", "quote", "--rfq_id", "rfq-1"]
+    assert flag_value(from_dict, "--valid_until") == "1767139500"
+
+    confirm = sdk.turbo_confirm_args({"signature": "0x1"}, "7")
+    assert confirm == ["turbo", "confirm", "--quote", '{"signature": "0x1"}', "--nonce", "7"]
+    assert flag_value(sdk.turbo_confirm_args("{}", "7", "http://api"), "--api_url") == "http://api"
+
+    for args in (from_dict, confirm, sdk.turbo_request_args(request_v2())):
+        assert "test-key" not in args
+        assert "" not in args

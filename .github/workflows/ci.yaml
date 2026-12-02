@@ -32,7 +32,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cli-dev
-          path: packages/cli/ryskV12-dev
+          path: packages/cli/rysk-dev
           retention-days: 1
           if-no-files-found: error
 
@@ -126,7 +126,7 @@ jobs:
       - name: Put the cli where both sdks look for it
         run: |
           # artifacts do not carry the exec bit
-          chmod +x packages/cli/ryskV12-dev
+          chmod +x packages/cli/rysk-dev
           make install-bin
 
       - name: TypeScript against the cli

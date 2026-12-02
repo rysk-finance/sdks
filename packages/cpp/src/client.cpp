@@ -25,7 +25,7 @@ const char* const kReleasesUrl = "https://github.com/rysk-finance/sdks/releases"
 namespace {
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks.
-constexpr std::array<int, 3> kMinCliVersion{5, 3, 0};
+constexpr std::array<int, 3> kMinCliVersion{5, 4, 0};
 
 void pair(std::vector<std::string>& args, const char* flag, std::string value) {
   args.emplace_back(flag);
@@ -34,10 +34,10 @@ void pair(std::vector<std::string>& args, const char* flag, std::string value) {
 
 bool set(const std::optional<std::string>& value) { return value && !value->empty(); }
 
-/// `ryskV12 premium <sub> <flags...> [--url <url>]`
-std::vector<std::string> premium(const char* sub, std::vector<std::string> flags,
+/// `rysk v8 <sub> <flags...> [--url <url>]`
+std::vector<std::string> v8(const char* sub, std::vector<std::string> flags,
                                  const std::optional<std::string>& url) {
-  flags.insert(flags.begin(), {"premium", sub});
+  flags.insert(flags.begin(), {"v8", sub});
   if (set(url)) pair(flags, "--url", *url);
   return flags;
 }
@@ -138,13 +138,13 @@ void Rysk::report_version(const std::string& found) const {
 // --------------------------------------------------------------- arg builders
 
 std::vector<std::string> Rysk::connect_args(const std::string& uri) const {
-  return {"connect", "--url", url(uri)};
+  return {"v12", "connect", "--url", url(uri)};
 }
 
 std::vector<std::string> Rysk::approve_args(std::int64_t chain_id, const std::string& amount,
                                             const std::string& rpc_url,
                                             std::optional<std::string> asset) const {
-  std::vector<std::string> args{"approve"};
+  std::vector<std::string> args{"v12", "approve"};
   pair(args, "--chain_id", std::to_string(chain_id));
   pair(args, "--amount", amount);
   pair(args, "--rpc_url", rpc_url);
@@ -153,15 +153,15 @@ std::vector<std::string> Rysk::approve_args(std::int64_t chain_id, const std::st
 }
 
 std::vector<std::string> Rysk::balances_args(const std::string& account) const {
-  return {"balances", "--account", account};
+  return {"v12", "balances", "--account", account};
 }
 
 std::vector<std::string> Rysk::positions_args(const std::string& account) const {
-  return {"positions", "--account", account};
+  return {"v12", "positions", "--account", account};
 }
 
 std::vector<std::string> Rysk::transfer_args(const Transfer& transfer) const {
-  std::vector<std::string> args{"transfer"};
+  std::vector<std::string> args{"v12", "transfer"};
   pair(args, "--chain_id", std::to_string(transfer.chain_id));
   pair(args, "--user", transfer.user);
   pair(args, "--asset", transfer.asset);
@@ -172,7 +172,7 @@ std::vector<std::string> Rysk::transfer_args(const Transfer& transfer) const {
 }
 
 std::vector<std::string> Rysk::quote_args(const std::string& rfq_id, const Quote& quote) const {
-  std::vector<std::string> args{"quote"};
+  std::vector<std::string> args{"v12", "quote"};
   pair(args, "--rfq_id", rfq_id);
   pair(args, "--asset", quote.asset_address);
   pair(args, "--chain_id", std::to_string(quote.chain_id));
@@ -190,6 +190,44 @@ std::vector<std::string> Rysk::quote_args(const std::string& rfq_id, const Quote
   for (std::string& flag : domain_args(quote, false)) args.push_back(std::move(flag));
   if (quote.is_put) args.emplace_back("--is_put");
   if (quote.is_taker_buy) args.emplace_back("--is_taker_buy");
+  return args;
+}
+
+std::vector<std::string> Rysk::turbo_request_args(const RequestV2& request) const {
+  std::vector<std::string> args{"turbo", "request"};
+  pair(args, "--chain_id", std::to_string(request.chain_id));
+  pair(args, "--underlying", request.underlying_asset);
+  pair(args, "--strike_asset", request.strike_asset);
+  pair(args, "--expiry", std::to_string(request.expiry));
+  pair(args, "--quantity", request.quantity);
+  pair(args, "--taker", request.taker);
+  Json::Array legs;
+  for (const Leg& leg : request.legs) legs.push_back(leg.to_json());
+  pair(args, "--legs", Json(std::move(legs)).dump());
+  if (request.taker_pays) args.emplace_back("--taker_pays");
+  return args;
+}
+
+std::vector<std::string> Rysk::turbo_quote_args(const std::string& rfq_id, const std::string& rfq,
+                                             const std::string& maker, const std::string& price,
+                                             const std::string& nonce,
+                                             std::int64_t valid_until) const {
+  std::vector<std::string> args{"turbo", "quote"};
+  pair(args, "--rfq_id", rfq_id);
+  pair(args, "--rfq", rfq);
+  pair(args, "--maker", maker);
+  pair(args, "--price", price);
+  pair(args, "--nonce", nonce);
+  pair(args, "--valid_until", std::to_string(valid_until));
+  return args;
+}
+
+std::vector<std::string> Rysk::turbo_confirm_args(const std::string& quote, const std::string& nonce,
+                                               std::optional<std::string> api_url) const {
+  std::vector<std::string> args{"turbo", "confirm"};
+  pair(args, "--quote", quote);
+  pair(args, "--nonce", nonce);
+  if (set(api_url)) pair(args, "--api_url", *api_url);
   return args;
 }
 
@@ -235,7 +273,7 @@ std::vector<std::string> Rysk::domain_args(const Quote& quote, bool premium) con
 std::vector<std::string> Rysk::will_redeem_args(std::int64_t chain_id, const std::string& account,
                                               const std::string& otoken, bool will_redeem,
                                               const std::string& nonce) const {
-  std::vector<std::string> args{"will_redeem"};
+  std::vector<std::string> args{"v12", "will_redeem"};
   pair(args, "--chain_id", std::to_string(chain_id));
   pair(args, "--account", account);
   pair(args, "--otoken", otoken);
@@ -252,7 +290,7 @@ std::vector<std::string> Rysk::self_redeem_args(std::int64_t chain_id, const std
   std::string base = std::string("http") + (base_url(env_) + 2);
   if (!base.empty() && base.back() == '/') base.pop_back();
 
-  std::vector<std::string> args{"self-redeem"};
+  std::vector<std::string> args{"v12", "self-redeem"};
   pair(args, "--url", url ? *url : base);
   pair(args, "--chain_id", std::to_string(chain_id));
   pair(args, "--nonce", nonce);
@@ -267,37 +305,37 @@ std::vector<std::string> Rysk::self_redeem_args(std::int64_t chain_id, const std
 
 // ----------------------------------------------------------------- premium rfq
 
-std::vector<std::string> Rysk::premium_requests_args(const std::string& maker,
+std::vector<std::string> Rysk::v8_requests_args(const std::string& maker,
                                                      std::optional<std::string> url) const {
-  return premium("requests", {"--maker", maker}, url);
+  return v8("requests", {"--maker", maker}, url);
 }
 
-std::vector<std::string> Rysk::premium_quotes_args(const std::string& maker,
+std::vector<std::string> Rysk::v8_quotes_args(const std::string& maker,
                                                    std::optional<std::string> url) const {
-  return premium("quotes", {"--maker", maker}, url);
+  return v8("quotes", {"--maker", maker}, url);
 }
 
-std::vector<std::string> Rysk::premium_trades_args(const std::string& account,
+std::vector<std::string> Rysk::v8_trades_args(const std::string& account,
                                                    std::optional<std::int64_t> chain_id,
                                                    std::optional<std::string> pool,
                                                    std::optional<std::string> url) const {
   std::vector<std::string> flags = {"--account", account};
   if (chain_id && *chain_id != 0) pair(flags, "--chain_id", std::to_string(*chain_id));
   if (set(pool)) pair(flags, "--pool", *pool);
-  return premium("trades", std::move(flags), url);
+  return v8("trades", std::move(flags), url);
 }
 
-std::vector<std::string> Rysk::premium_quote_status_args(const std::string& id,
+std::vector<std::string> Rysk::v8_quote_status_args(const std::string& id,
                                                          std::optional<std::string> url) const {
-  return premium("quote-status", {"--id", id}, url);
+  return v8("quote-status", {"--id", id}, url);
 }
 
-std::vector<std::string> Rysk::premium_quote_batch_args(const std::string& source,
+std::vector<std::string> Rysk::v8_quote_batch_args(const std::string& source,
                                                         std::optional<std::string> url) const {
-  return premium("quote", {"--batch", source}, url);
+  return v8("quote", {"--batch", source}, url);
 }
 
-std::string Rysk::premium_quote_batch(
+std::string Rysk::v8_quote_batch(
     const std::vector<std::pair<std::string, Quote>>& quotes) const {
   Json::Array entries;
   entries.reserve(quotes.size());
@@ -311,47 +349,47 @@ std::string Rysk::premium_quote_batch(
   return Json(std::move(entries)).dump();
 }
 
-std::vector<std::string> Rysk::premium_cancel_args(const std::string& id, std::int64_t chain_id,
+std::vector<std::string> Rysk::v8_cancel_args(const std::string& id, std::int64_t chain_id,
                                                    const std::string& nonce,
                                                    std::optional<std::string> url) const {
-  return premium("cancel", {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce},
+  return v8("cancel", {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce},
                  url);
 }
 
-std::vector<std::string> Rysk::premium_pools_args(std::optional<std::string> url) const {
-  return premium("pools", {}, url);
+std::vector<std::string> Rysk::v8_pools_args(std::optional<std::string> url) const {
+  return v8("pools", {}, url);
 }
 
-std::vector<std::string> Rysk::premium_request_args(const std::string& source,
+std::vector<std::string> Rysk::v8_request_args(const std::string& source,
                                                     std::int64_t chain_id,
                                                     const std::string& nonce,
                                                     std::optional<std::string> url) const {
-  return premium("request",
+  return v8("request",
                  {"--batch", source, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url);
 }
 
-std::vector<std::string> Rysk::premium_taker_requests_args(const std::string& taker,
+std::vector<std::string> Rysk::v8_taker_requests_args(const std::string& taker,
                                                            std::optional<std::string> url) const {
-  return premium("taker-requests", {"--taker", taker}, url);
+  return v8("taker-requests", {"--taker", taker}, url);
 }
 
-std::vector<std::string> Rysk::premium_request_quotes_args(const std::string& id,
+std::vector<std::string> Rysk::v8_request_quotes_args(const std::string& id,
                                                            std::optional<std::string> url) const {
-  return premium("request-quotes", {"--id", id}, url);
+  return v8("request-quotes", {"--id", id}, url);
 }
 
-std::vector<std::string> Rysk::premium_cancel_request_args(const std::string& id,
+std::vector<std::string> Rysk::v8_cancel_request_args(const std::string& id,
                                                            std::int64_t chain_id,
                                                            const std::string& nonce,
                                                            std::optional<std::string> url) const {
-  return premium("cancel-request",
+  return v8("cancel-request",
                  {"--id", id, "--chain_id", std::to_string(chain_id), "--nonce", nonce}, url);
 }
 
-std::vector<std::string> Rysk::premium_execute_args(const std::string& quote_id,
+std::vector<std::string> Rysk::v8_execute_args(const std::string& quote_id,
                                                     const std::string& nonce,
                                                     std::optional<std::string> url) const {
-  return premium("execute", {"--quote_id", quote_id, "--nonce", nonce}, url);
+  return v8("execute", {"--quote_id", quote_id, "--nonce", nonce}, url);
 }
 
 // ---------------------------------------------------------------------- process
@@ -547,7 +585,7 @@ std::string Rysk::setup() const {
   int status = ::pclose(pipe);
   if (status != 0) throw Error("failed to download the cli");
 
-  const char* downloaded = "ryskV12";
+  const char* downloaded = "rysk";
   if (::access(downloaded, F_OK) != 0) {
     // the script reports missing dependencies and still exits 0
     throw Error(std::string("the download script left no ") + downloaded);

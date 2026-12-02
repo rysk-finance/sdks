@@ -17,9 +17,9 @@ from typing import Callable, List
 import pytest
 
 from ryskV12.client import Env, Rysk
-from ryskV12.models import Quote, Request, TypedDataDomain, is_request
+from ryskV12.models import Leg, Quote, Request, RequestV2, TypedDataDomain, is_request
 
-CLI = os.environ.get("RYSK_CLI_PATH", "./ryskV12cli")
+CLI = os.environ.get("RYSK_CLI_PATH", "./rysk")
 # well known test key; its address is the maker below
 PK = "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"
 MAKER = "0x2c7536E3605D9C16a7a3D7b1898e529396a65c23"
@@ -79,7 +79,7 @@ def json_ok(body: bytes):
 
 @pytest.fixture
 def sdk():
-    return Rysk(env=Env.TESTNET, private_key=PK, v12_cli_path=CLI)
+    return Rysk(env=Env.TESTNET, private_key=PK, cli_path=CLI)
 
 
 def quote(**overrides) -> Quote:
@@ -113,8 +113,8 @@ def run(sdk: Rysk, args: List[str]):
 def one_quote_args(sdk: Rysk, tmp_path, request_id: str, q: Quote, url: str) -> List[str]:
     """Writes a batch of one quote and returns the args that post it."""
     batch = tmp_path / f"quote-{q.nonce}.json"
-    batch.write_text(sdk.premium_quote_batch([(request_id, q)]))
-    return sdk.premium_quote_batch_args(str(batch), url)
+    batch.write_text(sdk.v8_quote_batch([(request_id, q)]))
+    return sdk.v8_quote_batch_args(str(batch), url)
 
 
 def test_cli_signs_and_posts_what_the_sdk_built(sdk, tmp_path):
@@ -149,9 +149,9 @@ def test_a_batch_is_one_call(sdk, tmp_path):
         now = int(time.time() * 1000)
         entries = [(f"req-{i}", quote(nonce=str(now + i))) for i in range(5)]
         batch = tmp_path / "batch.json"
-        batch.write_text(sdk.premium_quote_batch(entries))
+        batch.write_text(sdk.v8_quote_batch(entries))
 
-        code, _, stderr = run(sdk, sdk.premium_quote_batch_args(str(batch), api.url))
+        code, _, stderr = run(sdk, sdk.v8_quote_batch_args(str(batch), api.url))
         assert code == 0, stderr
         assert len(api.seen) == 1, "a batch has to be one request"
         assert len(json.loads(api.seen[0]["body"])) == 5
@@ -183,11 +183,11 @@ def test_rate_limit_and_missing_routes_are_told_apart(sdk):
 
     api = FakeApi(respond)
     try:
-        code, _, stderr = run(sdk, sdk.premium_requests_args(MAKER, api.url))
+        code, _, stderr = run(sdk, sdk.v8_requests_args(MAKER, api.url))
         assert code != 0
         assert "rate limited" in stderr
 
-        code, _, stderr = run(sdk, sdk.premium_requests_args(MAKER, api.url))
+        code, _, stderr = run(sdk, sdk.v8_requests_args(MAKER, api.url))
         assert code != 0
         assert "no rfq routes" in stderr
     finally:
@@ -201,7 +201,7 @@ def test_cancel_authenticates_with_headers_not_argv(sdk):
 
     api = FakeApi(respond)
     try:
-        args = sdk.premium_cancel_args("24361", 84532, "43", api.url)
+        args = sdk.v8_cancel_args("24361", 84532, "43", api.url)
         assert "--private_key" not in args
 
         code, _, stderr = run(sdk, args)
@@ -221,9 +221,9 @@ def test_reads_proxy_the_api_verbatim(sdk):
     api = FakeApi(json_ok(b'[{"id":"b7c2"}]'))
     try:
         cases = [
-            (sdk.premium_requests_args(MAKER, api.url), "/api/requests/maker"),
-            (sdk.premium_quotes_args(MAKER, api.url), "/api/quotes"),
-            (sdk.premium_quote_status_args("9f31", api.url), "/api/quotes/9f31"),
+            (sdk.v8_requests_args(MAKER, api.url), "/api/requests/maker"),
+            (sdk.v8_quotes_args(MAKER, api.url), "/api/quotes"),
+            (sdk.v8_quote_status_args("9f31", api.url), "/api/quotes/9f31"),
         ]
         for args, path in cases:
             code, stdout, stderr = run(sdk, args)
@@ -266,8 +266,8 @@ E2E_USD = "0x98d56648c9b7f3cb49531f4135115b5000ab1733"
     reason="set RYSK_E2E_PRIVATE_KEY, RYSK_E2E_MAKER, RYSK_E2E_TAKER_PRIVATE_KEY and RYSK_E2E_POOL",
 )
 def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
-    maker = Rysk(env=Env.TESTNET, private_key=E2E_KEY, v12_cli_path=CLI)
-    taker = Rysk(env=Env.TESTNET, private_key=E2E_TAKER_KEY, v12_cli_path=CLI)
+    maker = Rysk(env=Env.TESTNET, private_key=E2E_KEY, cli_path=CLI)
+    taker = Rysk(env=Env.TESTNET, private_key=E2E_TAKER_KEY, cli_path=CLI)
 
     def ok(sdk: Rysk, args: List[str]) -> str:
         code, out, err = run(sdk, args)
@@ -287,7 +287,7 @@ def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
 
     # 1. the taker opens a request on the pool, only this maker may quote
     pool = next(
-        (p for p in as_json(taker, taker.premium_pools_args(E2E_URL)) if p["address"].lower() == E2E_POOL),
+        (p for p in as_json(taker, taker.v8_pools_args(E2E_URL)) if p["address"].lower() == E2E_POOL),
         None,
     )
     assert pool, f"pool {E2E_POOL} is not listed"
@@ -316,14 +316,14 @@ def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
             ]
         )
     )
-    ok(taker, taker.premium_request_args(str(file), pool["chainId"], nonce(), E2E_URL))
+    ok(taker, taker.v8_request_args(str(file), pool["chainId"], nonce(), E2E_URL))
 
     # 2. the maker polls its requests until that one shows up
     request = None
     for _ in range(30):
         mine = [
             r
-            for r in as_json(maker, maker.premium_requests_args(E2E_MAKER, E2E_URL))
+            for r in as_json(maker, maker.v8_requests_args(E2E_MAKER, E2E_URL))
             if is_request(r) and r["taker"].lower() == E2E_POOL
         ]
         if mine:
@@ -362,14 +362,14 @@ def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
         return n
 
     def on_book(n: str):
-        quotes = as_json(maker, maker.premium_quotes_args(E2E_MAKER, E2E_URL))
+        quotes = as_json(maker, maker.v8_quotes_args(E2E_MAKER, E2E_URL))
         return next((str(q["id"]) for q in quotes if str(q.get("nonce")) == n), None)
 
     # 3-4. quote, then cancel it off the book
     first = quote()
     quote_id = on_book(first)
     assert quote_id, f"quote with nonce {first} is not in the maker's live quotes"
-    ok(maker, maker.premium_cancel_args(quote_id, request.chainId, nonce(), E2E_URL))
+    ok(maker, maker.v8_cancel_args(quote_id, request.chainId, nonce(), E2E_URL))
     assert on_book(first) is None, f"quote {quote_id} is still live after cancel"
 
     # 5-6. quote again, and the taker takes it from the request's book
@@ -377,12 +377,65 @@ def test_testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade(tmp_path):
     picked = next(
         (
             q
-            for q in as_json(taker, taker.premium_request_quotes_args(request.id, E2E_URL))
+            for q in as_json(taker, taker.v8_request_quotes_args(request.id, E2E_URL))
             if str(q.get("nonce")) == second
         ),
         None,
     )
     assert picked, f"quote with nonce {second} is not on request {request.id}'s book"
-    tx = ok(taker, taker.premium_execute_args(str(picked["id"]), nonce(), E2E_URL))
+    tx = ok(taker, taker.v8_execute_args(str(picked["id"]), nonce(), E2E_URL))
     assert re.fullmatch(r"0x[0-9a-fA-F]{64}", tx)
     assert on_book(second) is None, f"quote {picked['id']} is still live after the trade"
+
+
+RFQ_V2 = {
+    "chainId": 84532,
+    "kind": 2,
+    "underlyingAsset": HANDLER,
+    "strikeAsset": ASSET,
+    "expiry": 1767225600,
+    "quantity": "1000000000000000000",
+    "taker": MAKER,
+    "takerPays": False,
+    "legs": [
+        {"strike": "280000000000", "isPut": True, "isTakerBuy": True, "collateralAsset": ASSET, "collateralAmount": "0"},
+        {"strike": "300000000000", "isPut": True, "isTakerBuy": False, "collateralAsset": ASSET, "collateralAmount": "200000000"},
+    ],
+}
+
+
+def test_turbo_the_cli_takes_the_sdks_request_quote_and_confirm(sdk):
+    request = RequestV2(
+        chainId=84532,
+        underlyingAsset=HANDLER,
+        strikeAsset=ASSET,
+        expiry=1767225600,
+        quantity="1000000000000000000",
+        taker=MAKER,
+        legs=[Leg(l["strike"], l["isPut"], l["isTakerBuy"], l["collateralAsset"]) for l in RFQ_V2["legs"]],
+    )
+    code, out, err = run(sdk, sdk.turbo_request_args(request))
+    assert code == 0, err
+    sent = json.loads(out)
+    assert sent["method"] == "request" and len(sent["params"]["legs"]) == 2
+
+    code, out, err = run(sdk, sdk.turbo_quote_args("rfq-1", RFQ_V2, MAKER, "15000000000000000000", "42", 1767139500))
+    assert code == 0, err
+    q = json.loads(out)
+    assert q["id"] == "rfq-1"
+    assert q["params"]["premiumAsset"] == ASSET
+    assert q["params"]["legs"] == RFQ_V2["legs"]
+    assert re.fullmatch(r"0x[0-9a-f]{130}", q["params"]["signature"])
+
+    api = FakeApi(json_ok(b'{"gasFee":"1000"}'))
+    try:
+        code, out, err = run(sdk, sdk.turbo_confirm_args(q["params"], "7", api.url))
+        assert code == 0, err
+        c = json.loads(out)["params"]
+        assert api.seen[0]["path"] == "/api/gas"
+        assert c["gasFee"] == "1000"
+        assert c["quoteSignature"] == q["params"]["signature"]
+        assert c["strike"] == "300000000000"
+        assert re.fullmatch(r"0x[0-9a-f]{130}", c["signature"])
+    finally:
+        api.close()

@@ -51,13 +51,6 @@ jobs:
       - name: Build package
         run: poetry build
 
-      - name: Create release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: py-v${{ steps.v.outputs.version }}
-          name: Python SDK v${{ steps.v.outputs.version }}
-          target_commitish: main
-
       # No user/password: the action exchanges this job's oidc token for a
       # short lived pypi credential. The trusted publisher on pypi must name
       # this repo, this workflow file, and the pypi environment below.
@@ -65,3 +58,12 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: packages/py/dist
+
+      # Tag only once the package is out, so a failed publish leaves nothing
+      # behind and the run can simply be retried.
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: py-v${{ steps.v.outputs.version }}
+          name: Python SDK v${{ steps.v.outputs.version }}
+          target_commitish: main

@@ -13,7 +13,7 @@ import test from "node:test";
 import Rysk, { Env } from "../dist/index.js";
 import { isRequest } from "../dist/models.js";
 
-const CLI = process.env.RYSK_CLI_PATH ?? "./ryskV12";
+const CLI = process.env.RYSK_CLI_PATH ?? "./rysk";
 // well known test key; its address is the maker below
 const PK = "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
 const MAKER = "0x2c7536E3605D9C16a7a3D7b1898e529396a65c23";
@@ -85,8 +85,8 @@ test("open reaches a listener attached after execute", { skip: !available }, asy
 /** Writes quotes as a batch file and returns the args that post it. */
 const quoteBatchArgs = (rysk, url, ...entries) => {
   const file = join(mkdtempSync(join(tmpdir(), "rysk-batch-")), "batch.json");
-  writeFileSync(file, rysk.premiumQuoteBatch(entries));
-  return rysk.premiumQuoteBatchArgs(file, url);
+  writeFileSync(file, rysk.v8QuoteBatch(entries));
+  return rysk.v8QuoteBatchArgs(file, url);
 };
 
 test("the cli signs and posts what the sdk built", { skip: !available }, async () => {
@@ -157,11 +157,11 @@ test("rate limiting and a host without the routes are told apart", { skip: !avai
   });
 
   try {
-    const limited = await run(sdk(), sdk().premiumRequestsArgs(MAKER, api.url));
+    const limited = await run(sdk(), sdk().v8RequestsArgs(MAKER, api.url));
     assert.notEqual(limited.code, 0);
     assert.match(limited.stderr, /rate limited/);
 
-    const missing = await run(sdk(), sdk().premiumRequestsArgs(MAKER, api.url));
+    const missing = await run(sdk(), sdk().v8RequestsArgs(MAKER, api.url));
     assert.notEqual(missing.code, 0);
     assert.match(missing.stderr, /no rfq routes/);
   } finally {
@@ -173,7 +173,7 @@ test("cancel authenticates with headers, not a key in argv", { skip: !available 
   const api = await fakeApi((_req, res) => res.writeHead(204).end());
 
   try {
-    const args = sdk().premiumCancelArgs("24361", 84532, "43", api.url);
+    const args = sdk().v8CancelArgs("24361", 84532, "43", api.url);
     assert.ok(!args.includes("--private_key"));
 
     const result = await run(sdk(), args);
@@ -206,14 +206,14 @@ test("taker writes reach the api: request, cancel-request, execute", { skip: !av
     const file = join(mkdtempSync(join(tmpdir(), "rysk-")), "requests.json");
     writeFileSync(file, '[{"taker":"0x1"}]');
 
-    assert.equal((await run(rysk, rysk.premiumRequestArgs(file, 84532, "5", api.url))).code, 0);
+    assert.equal((await run(rysk, rysk.v8RequestArgs(file, 84532, "5", api.url))).code, 0);
     assert.equal(api.seen.at(-1).body, '[{"taker":"0x1"}]');
     assert.equal(api.seen.at(-1).headers["x-nonce"], "5");
 
-    assert.equal((await run(rysk, rysk.premiumCancelRequestArgs("r1", 84532, "6", api.url))).code, 0);
+    assert.equal((await run(rysk, rysk.v8CancelRequestArgs("r1", 84532, "6", api.url))).code, 0);
     assert.equal(`${api.seen.at(-1).method} ${api.seen.at(-1).path}`, "DELETE /api/requests/r1");
 
-    const executed = await run(rysk, rysk.premiumExecuteArgs("7", "8", api.url));
+    const executed = await run(rysk, rysk.v8ExecuteArgs("7", "8", api.url));
     assert.equal(executed.code, 0, executed.stderr);
     assert.equal(executed.stdout, "0xfeed");
     assert.equal(JSON.parse(api.seen.at(-1).body).nonce, "8");
@@ -228,12 +228,12 @@ test("reads proxy the api verbatim", { skip: !available }, async () => {
   try {
     const rysk = sdk();
     for (const [args, path] of [
-      [rysk.premiumRequestsArgs(MAKER, api.url), "/api/requests/maker"],
-      [rysk.premiumQuotesArgs(MAKER, api.url), "/api/quotes"],
-      [rysk.premiumQuoteStatusArgs("9f31", api.url), "/api/quotes/9f31"],
-      [rysk.premiumPoolsArgs(api.url), "/api/pools"],
-      [rysk.premiumTakerRequestsArgs(MAKER, api.url), "/api/requests/taker"],
-      [rysk.premiumRequestQuotesArgs("b7c2", api.url), "/api/requests/b7c2/quotes"],
+      [rysk.v8RequestsArgs(MAKER, api.url), "/api/requests/maker"],
+      [rysk.v8QuotesArgs(MAKER, api.url), "/api/quotes"],
+      [rysk.v8QuoteStatusArgs("9f31", api.url), "/api/quotes/9f31"],
+      [rysk.v8PoolsArgs(api.url), "/api/pools"],
+      [rysk.v8TakerRequestsArgs(MAKER, api.url), "/api/requests/taker"],
+      [rysk.v8RequestQuotesArgs("b7c2", api.url), "/api/requests/b7c2/quotes"],
     ]) {
       const result = await run(rysk, args);
       assert.equal(result.code, 0, result.stderr);
@@ -293,7 +293,7 @@ test(
     };
 
     // 1. the taker opens a request on the pool, only this maker may quote
-    const pool = (await json(taker, taker.premiumPoolsArgs(E2E_URL))).find((p) => p.address.toLowerCase() === E2E_POOL);
+    const pool = (await json(taker, taker.v8PoolsArgs(E2E_URL))).find((p) => p.address.toLowerCase() === E2E_POOL);
     assert.ok(pool, `pool ${E2E_POOL} is not listed`);
     const expiry = new Date();
     expiry.setUTCHours(8, 0, 0, 0);
@@ -321,12 +321,12 @@ test(
         },
       ]),
     );
-    await ok(taker, taker.premiumRequestArgs(file, pool.chainId, nonce(), E2E_URL));
+    await ok(taker, taker.v8RequestArgs(file, pool.chainId, nonce(), E2E_URL));
 
     // 2. the maker polls its requests until that one shows up
     let request;
     for (let i = 0; i < 30 && !request; i++) {
-      request = (await json(maker, maker.premiumRequestsArgs(E2E_MAKER, E2E_URL)))
+      request = (await json(maker, maker.v8RequestsArgs(E2E_MAKER, E2E_URL)))
         .filter((r) => isRequest(r) && r.taker.toLowerCase() === E2E_POOL)
         .at(-1);
       if (!request) await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -360,23 +360,73 @@ test(
       return n;
     };
     const onBook = async (n) =>
-      (await json(maker, maker.premiumQuotesArgs(E2E_MAKER, E2E_URL))).find((q) => String(q.nonce) === n)?.id;
+      (await json(maker, maker.v8QuotesArgs(E2E_MAKER, E2E_URL))).find((q) => String(q.nonce) === n)?.id;
 
     // 3-4. quote, then cancel it off the book
     const first = await quote();
     const id = await onBook(first);
     assert.ok(id, `quote with nonce ${first} is not in the maker's live quotes`);
-    await ok(maker, maker.premiumCancelArgs(String(id), request.chainId, nonce(), E2E_URL));
+    await ok(maker, maker.v8CancelArgs(String(id), request.chainId, nonce(), E2E_URL));
     assert.equal(await onBook(first), undefined, `quote ${id} is still live after cancel`);
 
     // 5-6. quote again, and the taker takes it from the request's book
     const second = await quote();
-    const picked = (await json(taker, taker.premiumRequestQuotesArgs(request.id, E2E_URL))).find(
+    const picked = (await json(taker, taker.v8RequestQuotesArgs(request.id, E2E_URL))).find(
       (q) => String(q.nonce) === second,
     );
     assert.ok(picked, `quote with nonce ${second} is not on request ${request.id}'s book`);
-    const tx = await ok(taker, taker.premiumExecuteArgs(String(picked.id), nonce(), E2E_URL));
+    const tx = await ok(taker, taker.v8ExecuteArgs(String(picked.id), nonce(), E2E_URL));
     assert.match(tx, /^0x[0-9a-f]{64}$/i);
     assert.equal(await onBook(second), undefined, `quote ${picked.id} is still live after the trade`);
   },
 );
+
+const RFQ_V2 = {
+  chainId: 84532,
+  kind: 2,
+  underlyingAsset: HANDLER,
+  strikeAsset: ASSET,
+  expiry: 1767225600,
+  quantity: "1000000000000000000",
+  taker: MAKER,
+  takerPays: false,
+  legs: [
+    { strike: "280000000000", isPut: true, isTakerBuy: true, collateralAsset: ASSET, collateralAmount: "0" },
+    { strike: "300000000000", isPut: true, isTakerBuy: false, collateralAsset: ASSET, collateralAmount: "200000000" },
+  ],
+};
+
+test("turbo: the cli takes the sdk's request, quote and confirm", { skip: !available }, async () => {
+  const rysk = sdk();
+
+  const request = await run(
+    rysk,
+    rysk.turboRequestArgs({ ...RFQ_V2, legs: RFQ_V2.legs.map(({ collateralAmount, ...leg }) => leg) }),
+  );
+  assert.equal(request.code, 0, request.stderr);
+  const sent = JSON.parse(request.stdout);
+  assert.equal(sent.method, "request");
+  assert.equal(sent.params.legs.length, 2);
+
+  const quoted = await run(rysk, rysk.turboQuoteArgs("rfq-1", RFQ_V2, MAKER, "15000000000000000000", "42", 1767139500));
+  assert.equal(quoted.code, 0, quoted.stderr);
+  const q = JSON.parse(quoted.stdout);
+  assert.equal(q.id, "rfq-1");
+  assert.equal(q.params.premiumAsset, ASSET);
+  assert.deepEqual(q.params.legs, RFQ_V2.legs);
+  assert.match(q.params.signature, /^0x[0-9a-f]{130}$/);
+
+  const api = await fakeApi(jsonOk('{"gasFee":"1000"}'));
+  try {
+    const confirmed = await run(rysk, rysk.turboConfirmArgs(q.params, "7", api.url));
+    assert.equal(confirmed.code, 0, confirmed.stderr);
+    const c = JSON.parse(confirmed.stdout);
+    assert.equal(api.seen[0].path, "/api/gas");
+    assert.equal(c.params.gasFee, "1000");
+    assert.equal(c.params.quoteSignature, q.params.signature);
+    assert.equal(c.params.strike, "300000000000");
+    assert.match(c.params.signature, /^0x[0-9a-f]{130}$/);
+  } finally {
+    api.close();
+  }
+});

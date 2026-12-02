@@ -8,9 +8,9 @@ from subprocess import PIPE, Popen
 import sys
 import json
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
-from .models import Quote, Transfer
+from .models import Quote, RequestV2, Transfer
 
 
 RELEASES_URL = "https://github.com/rysk-finance/sdks/releases"
@@ -41,18 +41,18 @@ class Rysk:
     _env: Env
     _cli_path: str
     _private_key: str
-    _min_sdk_version: str = "5.3.0"
+    _min_sdk_version: str = "5.4.0"
 
     def __init__(
         self,
         env: Env,
         private_key: str,
-        v12_cli_path: str = "./ryskV12",
+        cli_path: str = "./rysk",
         strict_version: bool = False,
     ):
         """strict_version raises instead of warning when the CLI is too old."""
         self._env = env
-        self._cli_path = v12_cli_path
+        self._cli_path = cli_path
         self._private_key = private_key
         self._strict_version = strict_version
         self._readers = set()
@@ -62,7 +62,7 @@ class Rysk:
         return f"{ENV_URLS[self._env]}{uri}"
     
     def setup(self) -> str:
-        """Downloads the CLI release into the working directory as ./ryskV12 and
+        """Downloads the CLI release into the working directory as ./rysk and
         makes it executable, returning that path.
 
         This blocks: the SDK cannot spawn a binary that is still downloading.
@@ -77,7 +77,7 @@ class Rysk:
             raise RuntimeError(
                 f"failed to download the cli: {(result.stderr or result.stdout).strip()}"
             )
-        return "ryskV12"  # the script chmods it
+        return "rysk"  # the script chmods it
 
     def _sdk_version_check(self):
         try:
@@ -175,7 +175,7 @@ class Rysk:
             process.stdin.write(line.encode())
 
     def connect_args(self, uri: str):
-        return ["connect", "--url", self._url(uri)]
+        return ["v12", "connect", "--url", self._url(uri)]
 
     def approve_args(
         self, chain_id: int, amount: str, rpc_url: str, asset: Optional[str] = None
@@ -184,6 +184,7 @@ class Rysk:
         chain's strike asset, which is what every caller got before this was
         accepted."""
         base = [
+            "v12",
             "approve",
             "--chain_id",
             str(chain_id),
@@ -197,10 +198,11 @@ class Rysk:
         return base
 
     def balances_args(self, account: str):
-        return ["balances", "--account", account]
+        return ["v12", "balances", "--account", account]
 
     def transfer_args(self, transfer: Transfer):
         base = [
+            "v12",
             "transfer",
             "--chain_id",
             str(transfer.chain_id),
@@ -218,7 +220,7 @@ class Rysk:
         return base
 
     def positions_args(self, account: str):
-        return ["positions", "--account", account]
+        return ["v12", "positions", "--account", account]
 
     def will_redeem_args(
         self, chain_id: int, account: str, otoken: str, will_redeem: bool, nonce: str
@@ -226,6 +228,7 @@ class Rysk:
         """Opts an otoken in or out of redemption at expiry. Send it into a
         running connect on the maker endpoint."""
         args = [
+            "v12",
             "will_redeem",
             "--chain_id",
             str(chain_id),
@@ -253,27 +256,27 @@ class Rysk:
         url defaults to this env's api."""
         if url is None:
             url = "http" + ENV_URLS[self._env][2:].rstrip("/")
-        args = ["self-redeem", "--url", url, "--chain_id", str(chain_id), "--nonce", nonce]
+        args = ["v12", "self-redeem", "--url", url, "--chain_id", str(chain_id), "--nonce", nonce]
         if expiry is not None:
             args += ["--expiry", str(expiry)]
         if exclude_assets:
             args += ["--exclude_assets", ",".join(exclude_assets)]
         return args
 
-    def _premium(self, cmd: str, url: Optional[str], *flags: str) -> List[str]:
+    def _v8(self, cmd: str, url: Optional[str], *flags: str) -> List[str]:
         """url is the premium rfq api's base. Left out, the CLI's own default
         (production) applies; pass it for a local or staging api."""
-        return ["premium", cmd, *flags, *(["--url", url] if url else [])]
+        return ["v8", cmd, *flags, *(["--url", url] if url else [])]
 
-    def premium_requests_args(self, maker: str, url: Optional[str] = None):
+    def v8_requests_args(self, maker: str, url: Optional[str] = None):
         """Requests this maker may quote, each carrying the domain to sign against."""
-        return self._premium("requests", url, "--maker", maker)
+        return self._v8("requests", url, "--maker", maker)
 
-    def premium_quotes_args(self, maker: str, url: Optional[str] = None):
+    def v8_quotes_args(self, maker: str, url: Optional[str] = None):
         """This maker's live quotes - the only place quote ids come from."""
-        return self._premium("quotes", url, "--maker", maker)
+        return self._v8("quotes", url, "--maker", maker)
 
-    def premium_trades_args(
+    def v8_trades_args(
         self,
         account: str,
         chain_id: Optional[int] = None,
@@ -286,20 +289,20 @@ class Rysk:
             flags += ["--chain_id", str(chain_id)]
         if pool:
             flags += ["--pool", pool]
-        return self._premium("trades", url, *flags)
+        return self._v8("trades", url, *flags)
 
-    def premium_quote_status_args(self, id: str, url: Optional[str] = None):
+    def v8_quote_status_args(self, id: str, url: Optional[str] = None):
         """One quote by id, whatever its status."""
-        return self._premium("quote-status", url, "--id", id)
+        return self._v8("quote-status", url, "--id", id)
 
-    def premium_quote_batch_args(self, source: str, url: Optional[str] = None):
+    def v8_quote_batch_args(self, source: str, url: Optional[str] = None):
         """Posts a batch of quotes in one call, reading them from source - a file
-        path, or "-" for stdin. Build the file with premium_quote_batch."""
-        return self._premium("quote", url, "--batch", source)
+        path, or "-" for stdin. Build the file with v8_quote_batch."""
+        return self._v8("quote", url, "--batch", source)
 
-    def premium_quote_batch(self, quotes: List[Tuple[str, Quote]]) -> str:
+    def v8_quote_batch(self, quotes: List[Tuple[str, Quote]]) -> str:
         """Serialises (request id, quote) pairs into the json array
-        premium_quote_batch_args reads, failing on a domain the CLI could not sign
+        v8_quote_batch_args reads, failing on a domain the CLI could not sign
         before anything is written."""
         entries = []
         for request_id, quote in quotes:
@@ -309,45 +312,46 @@ class Rysk:
             entries.append({k: v for k, v in entry.items() if v is not None})
         return json.dumps(entries)
 
-    def premium_cancel_args(
+    def v8_cancel_args(
         self, id: str, chain_id: int, nonce: str, url: Optional[str] = None
     ):
         """Pulls one of this maker's quotes. The nonce is spent once and shares its
         keyspace with quote nonces, so draw it from the same counter."""
-        return self._premium("cancel", url, "--id", id, "--chain_id", str(chain_id), "--nonce", nonce)
+        return self._v8("cancel", url, "--id", id, "--chain_id", str(chain_id), "--nonce", nonce)
 
-    def premium_pools_args(self, url: Optional[str] = None):
+    def v8_pools_args(self, url: Optional[str] = None):
         """Taker: the pools requests can be opened on."""
-        return self._premium("pools", url)
+        return self._v8("pools", url)
 
-    def premium_request_args(
+    def v8_request_args(
         self, source: str, chain_id: int, nonce: str, url: Optional[str] = None
     ):
         """Taker: opens the requests in source - a json array file path, or "-" for
         stdin. This key has to be an rfq signer on each request's pool."""
-        return self._premium("request", url, "--batch", source, "--chain_id", str(chain_id), "--nonce", nonce)
+        return self._v8("request", url, "--batch", source, "--chain_id", str(chain_id), "--nonce", nonce)
 
-    def premium_taker_requests_args(self, taker: str, url: Optional[str] = None):
+    def v8_taker_requests_args(self, taker: str, url: Optional[str] = None):
         """Taker: a pool's live requests."""
-        return self._premium("taker-requests", url, "--taker", taker)
+        return self._v8("taker-requests", url, "--taker", taker)
 
-    def premium_request_quotes_args(self, id: str, url: Optional[str] = None):
+    def v8_request_quotes_args(self, id: str, url: Optional[str] = None):
         """Taker: the live quotes on one request."""
-        return self._premium("request-quotes", url, "--id", id)
+        return self._v8("request-quotes", url, "--id", id)
 
-    def premium_cancel_request_args(
+    def v8_cancel_request_args(
         self, id: str, chain_id: int, nonce: str, url: Optional[str] = None
     ):
         """Taker: cancels a request and every quote on it."""
-        return self._premium("cancel-request", url, "--id", id, "--chain_id", str(chain_id), "--nonce", nonce)
+        return self._v8("cancel-request", url, "--id", id, "--chain_id", str(chain_id), "--nonce", nonce)
 
-    def premium_execute_args(self, quote_id: str, nonce: str, url: Optional[str] = None):
+    def v8_execute_args(self, quote_id: str, nonce: str, url: Optional[str] = None):
         """Taker: takes a quote by id. The CLI signs the confirmation, the api
         settles it on chain, and the transaction hash is printed."""
-        return self._premium("execute", url, "--quote_id", quote_id, "--nonce", nonce)
+        return self._v8("execute", url, "--quote_id", quote_id, "--nonce", nonce)
 
     def quote_args(self, rfq_id: str, quote: Quote):
         base = [
+            "v12",
             "quote",
             "--rfq_id",
             rfq_id,
@@ -381,6 +385,69 @@ class Rysk:
             base.append("--is_put")
         if quote.isTakerBuy:
             base.append("--is_taker_buy")
+        return base
+
+    def turbo_request_args(self, request: RequestV2):
+        """Taker, turbo: opens a strategy rfq on the taker endpoint. The answer,
+        under id `request`, is the winning quote."""
+        legs = [{k: v for k, v in asdict(leg).items() if v is not None} for leg in request.legs]
+        base = [
+            "turbo",
+            "request",
+            "--chain_id",
+            str(request.chainId),
+            "--underlying",
+            request.underlyingAsset,
+            "--strike_asset",
+            request.strikeAsset,
+            "--expiry",
+            str(request.expiry),
+            "--quantity",
+            request.quantity,
+            "--taker",
+            request.taker,
+            "--legs",
+            json.dumps(legs),
+        ]
+        if request.takerPays:
+            base.append("--taker_pays")
+        return base
+
+    def turbo_quote_args(
+        self,
+        rfq_id: str,
+        rfq: Union[str, Dict[str, Any]],
+        maker: str,
+        price: str,
+        nonce: str,
+        valid_until: int,
+    ):
+        """Maker, turbo: bids on a strategy rfq. `rfq` is the broadcast's
+        `result`, as received; the CLI signs its legs verbatim."""
+        return [
+            "turbo",
+            "quote",
+            "--rfq_id",
+            rfq_id,
+            "--rfq",
+            rfq if isinstance(rfq, str) else json.dumps(rfq),
+            "--maker",
+            maker,
+            "--price",
+            price,
+            "--nonce",
+            nonce,
+            "--valid_until",
+            str(valid_until),
+        ]
+
+    def turbo_confirm_args(self, quote: Union[str, Dict[str, Any]], nonce: str, api_url: Optional[str] = None):
+        """Taker, turbo: takes the quote a strategy rfq won, as the request's
+        answer carried it. `api_url`, for the gas fee, defaults to the
+        connect's host."""
+        base = ["turbo", "confirm", "--quote", quote if isinstance(quote, str) else json.dumps(quote), "--nonce", nonce]
+        if api_url:
+            base += ["--api_url", api_url]
         return base
 
     def _domain_args(self, quote: Quote, premium: bool = False) -> List[str]:

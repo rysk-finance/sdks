@@ -2,15 +2,15 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 
 use crate::error::Error;
-use crate::models::{Quote, Transfer, TypedDataDomain};
+use crate::models::{Quote, RequestV2, Transfer, TypedDataDomain};
 
 pub const RELEASES_URL: &str = "https://github.com/rysk-finance/sdks/releases";
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks'
 /// `_minSdkVersion` / `_min_sdk_version`.
-const MIN_CLI_VERSION: (u64, u64, u64) = (5, 3, 0);
+const MIN_CLI_VERSION: (u64, u64, u64) = (5, 4, 0);
 
-const DEFAULT_CLI_PATH: &str = "./ryskV12";
+const DEFAULT_CLI_PATH: &str = "./rysk";
 
 /// The download script the published crate carries, so `setup` works from a
 /// crates.io install with no repo checked out.
@@ -77,7 +77,7 @@ pub fn send(stdin: &mut ChildStdin, args: &[String]) -> Result<(), Error> {
     Ok(stdin.flush()?)
 }
 
-/// Builds argument lists for the `ryskV12` cli and spawns it.
+/// Builds argument lists for the `rysk` cli and spawns it.
 ///
 /// Every `*_args` method is pure: it returns what the cli would be given
 /// without running anything, so the whole surface is testable without a binary.
@@ -92,7 +92,7 @@ pub struct Rysk {
 pub struct RyskBuilder(Rysk);
 
 impl RyskBuilder {
-    /// Where the cli binary lives. Defaults to `./ryskV12`.
+    /// Where the cli binary lives. Defaults to `./rysk`.
     pub fn cli_path(mut self, path: impl Into<String>) -> Self {
         self.0.cli_path = path.into();
         self
@@ -112,7 +112,7 @@ impl RyskBuilder {
 }
 
 impl Rysk {
-    /// A client against `./ryskV12`, warning rather than failing on an old cli.
+    /// A client against `./rysk`, warning rather than failing on an old cli.
     pub fn new(env: Env, private_key: impl Into<String>) -> Result<Self, Error> {
         Self::builder(env, private_key).build()
     }
@@ -170,7 +170,7 @@ impl Rysk {
         Ok(child.wait()?)
     }
 
-    /// Downloads the cli release into the working directory as `./ryskV12` and
+    /// Downloads the cli release into the working directory as `./rysk` and
     /// makes it executable, returning that path.
     ///
     /// This blocks: the sdk cannot spawn a binary that is still downloading.
@@ -200,7 +200,7 @@ impl Rysk {
             ))));
         }
 
-        let downloaded = "ryskV12";
+        let downloaded = "rysk";
         if !std::path::Path::new(downloaded).exists() {
             // the script reports missing dependencies on stdout and still exits 0
             let detail = if stdout.is_empty() { &stderr } else { &stdout };
@@ -264,7 +264,12 @@ impl Rysk {
 
     /// Commands for this connection go in on its stdin, through [`send`].
     pub fn connect_args(&self, uri: &str) -> Vec<String> {
-        vec!["connect".into(), "--url".into(), self.url(uri)]
+        vec![
+            "v12".into(),
+            "connect".into(),
+            "--url".into(),
+            self.url(uri),
+        ]
     }
 
     /// `asset` is the erc20 to approve. Left out, the cli falls back to the
@@ -276,7 +281,7 @@ impl Rysk {
         rpc_url: &str,
         asset: Option<&str>,
     ) -> Vec<String> {
-        let mut args = vec!["approve".to_string()];
+        let mut args = vec!["v12".to_string(), "approve".to_string()];
         pair(&mut args, "--chain_id", chain_id.to_string());
         pair(&mut args, "--amount", amount);
         pair(&mut args, "--rpc_url", rpc_url);
@@ -287,15 +292,25 @@ impl Rysk {
     }
 
     pub fn balances_args(&self, account: &str) -> Vec<String> {
-        vec!["balances".into(), "--account".into(), account.into()]
+        vec![
+            "v12".into(),
+            "balances".into(),
+            "--account".into(),
+            account.into(),
+        ]
     }
 
     pub fn positions_args(&self, account: &str) -> Vec<String> {
-        vec!["positions".into(), "--account".into(), account.into()]
+        vec![
+            "v12".into(),
+            "positions".into(),
+            "--account".into(),
+            account.into(),
+        ]
     }
 
     pub fn transfer_args(&self, transfer: &Transfer) -> Vec<String> {
-        let mut args = vec!["transfer".to_string()];
+        let mut args = vec!["v12".to_string(), "transfer".to_string()];
         pair(&mut args, "--chain_id", transfer.chain_id.to_string());
         pair(&mut args, "--user", &transfer.user);
         pair(&mut args, "--asset", &transfer.asset);
@@ -308,7 +323,7 @@ impl Rysk {
     }
 
     pub fn quote_args(&self, rfq_id: &str, quote: &Quote) -> Result<Vec<String>, Error> {
-        let mut args = vec!["quote".to_string()];
+        let mut args = vec!["v12".to_string(), "quote".to_string()];
         pair(&mut args, "--rfq_id", rfq_id);
         pair(&mut args, "--asset", &quote.asset_address);
         pair(&mut args, "--chain_id", quote.chain_id.to_string());
@@ -334,6 +349,64 @@ impl Rysk {
         Ok(args)
     }
 
+    // ------------------------------------------------------------ turbo strategies
+
+    /// Taker, turbo: opens a strategy rfq on the taker endpoint. The answer, under
+    /// id `request`, is the winning quote.
+    pub fn turbo_request_args(&self, request: &RequestV2) -> Result<Vec<String>, Error> {
+        let mut args = vec!["turbo".to_string(), "request".to_string()];
+        pair(&mut args, "--chain_id", request.chain_id.to_string());
+        pair(&mut args, "--underlying", &request.underlying_asset);
+        pair(&mut args, "--strike_asset", &request.strike_asset);
+        pair(&mut args, "--expiry", request.expiry.to_string());
+        pair(&mut args, "--quantity", &request.quantity);
+        pair(&mut args, "--taker", &request.taker);
+        pair(&mut args, "--legs", serde_json::to_string(&request.legs)?);
+        if request.taker_pays {
+            args.push("--taker_pays".into());
+        }
+        Ok(args)
+    }
+
+    /// Maker, turbo: bids on a strategy rfq. `rfq` is the broadcast's `result`
+    /// json, as received; the cli signs its legs verbatim.
+    pub fn turbo_quote_args(
+        &self,
+        rfq_id: &str,
+        rfq: &str,
+        maker: &str,
+        price: &str,
+        nonce: &str,
+        valid_until: i64,
+    ) -> Vec<String> {
+        let mut args = vec!["turbo".to_string(), "quote".to_string()];
+        pair(&mut args, "--rfq_id", rfq_id);
+        pair(&mut args, "--rfq", rfq);
+        pair(&mut args, "--maker", maker);
+        pair(&mut args, "--price", price);
+        pair(&mut args, "--nonce", nonce);
+        pair(&mut args, "--valid_until", valid_until.to_string());
+        args
+    }
+
+    /// Taker, turbo: takes the quote a strategy rfq won, as the request's answer
+    /// carried it (json). `api_url`, for the gas fee, defaults to the connect's
+    /// host.
+    pub fn turbo_confirm_args(
+        &self,
+        quote: &str,
+        nonce: &str,
+        api_url: Option<&str>,
+    ) -> Vec<String> {
+        let mut args = vec!["turbo".to_string(), "confirm".to_string()];
+        pair(&mut args, "--quote", quote);
+        pair(&mut args, "--nonce", nonce);
+        if let Some(url) = api_url.filter(|u| !u.is_empty()) {
+            pair(&mut args, "--api_url", url);
+        }
+        args
+    }
+
     // ------------------------------------------------------------ premium rfq
 
     /// Opts an otoken in or out of redemption at expiry. Send it into a running
@@ -346,7 +419,7 @@ impl Rysk {
         will_redeem: bool,
         nonce: &str,
     ) -> Vec<String> {
-        let mut args = vec!["will_redeem".to_string()];
+        let mut args = vec!["v12".to_string(), "will_redeem".to_string()];
         pair(&mut args, "--chain_id", chain_id.to_string());
         pair(&mut args, "--account", account);
         pair(&mut args, "--otoken", otoken);
@@ -369,7 +442,7 @@ impl Rysk {
         url: Option<&str>,
     ) -> Vec<String> {
         let default_url = format!("http{}", self.env.base_url()[2..].trim_end_matches('/'));
-        let mut args = vec!["self-redeem".to_string()];
+        let mut args = vec!["v12".to_string(), "self-redeem".to_string()];
         pair(&mut args, "--url", url.unwrap_or(&default_url));
         pair(&mut args, "--chain_id", chain_id.to_string());
         pair(&mut args, "--nonce", nonce);
@@ -385,8 +458,8 @@ impl Rysk {
     /// `premium <sub>` with its flags, then `--url` last. The url is left out
     /// when not given, so the cli's own default (production) applies; pass it
     /// for a local or staging api.
-    fn premium(&self, sub: &str, flags: &[(&str, &str)], url: Option<&str>) -> Vec<String> {
-        let mut args = vec!["premium".to_string(), sub.to_string()];
+    fn v8(&self, sub: &str, flags: &[(&str, &str)], url: Option<&str>) -> Vec<String> {
+        let mut args = vec!["v8".to_string(), sub.to_string()];
         for (flag, value) in flags {
             pair(&mut args, flag, value);
         }
@@ -397,17 +470,17 @@ impl Rysk {
     }
 
     /// Requests this maker may quote, each carrying the domain to sign against.
-    pub fn premium_requests_args(&self, maker: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("requests", &[("--maker", maker)], url)
+    pub fn v8_requests_args(&self, maker: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("requests", &[("--maker", maker)], url)
     }
 
     /// This maker's live quotes: the only place quote ids come from.
-    pub fn premium_quotes_args(&self, maker: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("quotes", &[("--maker", maker)], url)
+    pub fn v8_quotes_args(&self, maker: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("quotes", &[("--maker", maker)], url)
     }
 
     /// An account's settled trades, newest first, indexed from the chain: how a maker learns which of its quotes were filled.
-    pub fn premium_trades_args(
+    pub fn v8_trades_args(
         &self,
         account: &str,
         chain_id: Option<i64>,
@@ -422,24 +495,24 @@ impl Rysk {
         if let Some(pool) = pool.filter(|p| !p.is_empty()) {
             flags.push(("--pool", pool));
         }
-        self.premium("trades", &flags, url)
+        self.v8("trades", &flags, url)
     }
 
     /// One quote by id, whatever its status.
-    pub fn premium_quote_status_args(&self, id: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("quote-status", &[("--id", id)], url)
+    pub fn v8_quote_status_args(&self, id: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("quote-status", &[("--id", id)], url)
     }
 
     /// Posts a batch of quotes in one call, reading them from `source`: a file
-    /// path, or `-` for stdin. Build the file with [`Rysk::premium_quote_batch`].
-    pub fn premium_quote_batch_args(&self, source: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("quote", &[("--batch", source)], url)
+    /// path, or `-` for stdin. Build the file with [`Rysk::v8_quote_batch`].
+    pub fn v8_quote_batch_args(&self, source: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("quote", &[("--batch", source)], url)
     }
 
     /// Serialises (request id, quote) pairs into the json array
-    /// [`Rysk::premium_quote_batch_args`] reads, failing on a domain the cli
+    /// [`Rysk::v8_quote_batch_args`] reads, failing on a domain the cli
     /// could not sign before anything is written.
-    pub fn premium_quote_batch(&self, quotes: &[(String, Quote)]) -> Result<String, Error> {
+    pub fn v8_quote_batch(&self, quotes: &[(String, Quote)]) -> Result<String, Error> {
         #[derive(serde::Serialize)]
         struct Entry<'a> {
             #[serde(flatten)]
@@ -461,14 +534,14 @@ impl Rysk {
 
     /// Pulls one of this maker's quotes. The nonce is spent once and shares its
     /// keyspace with quote nonces, so draw it from the same counter.
-    pub fn premium_cancel_args(
+    pub fn v8_cancel_args(
         &self,
         id: &str,
         chain_id: i64,
         nonce: &str,
         url: Option<&str>,
     ) -> Vec<String> {
-        self.premium(
+        self.v8(
             "cancel",
             &[
                 ("--id", id),
@@ -480,20 +553,20 @@ impl Rysk {
     }
 
     /// Taker: the pools requests can be opened on.
-    pub fn premium_pools_args(&self, url: Option<&str>) -> Vec<String> {
-        self.premium("pools", &[], url)
+    pub fn v8_pools_args(&self, url: Option<&str>) -> Vec<String> {
+        self.v8("pools", &[], url)
     }
 
     /// Taker: opens the requests in `source` (a json array, file path or `-` for
     /// stdin). This key has to be an rfq signer on each request's pool.
-    pub fn premium_request_args(
+    pub fn v8_request_args(
         &self,
         source: &str,
         chain_id: i64,
         nonce: &str,
         url: Option<&str>,
     ) -> Vec<String> {
-        self.premium(
+        self.v8(
             "request",
             &[
                 ("--batch", source),
@@ -505,24 +578,24 @@ impl Rysk {
     }
 
     /// Taker: a pool's live requests.
-    pub fn premium_taker_requests_args(&self, taker: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("taker-requests", &[("--taker", taker)], url)
+    pub fn v8_taker_requests_args(&self, taker: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("taker-requests", &[("--taker", taker)], url)
     }
 
     /// Taker: the live quotes on one request.
-    pub fn premium_request_quotes_args(&self, id: &str, url: Option<&str>) -> Vec<String> {
-        self.premium("request-quotes", &[("--id", id)], url)
+    pub fn v8_request_quotes_args(&self, id: &str, url: Option<&str>) -> Vec<String> {
+        self.v8("request-quotes", &[("--id", id)], url)
     }
 
     /// Taker: cancels a request and every quote on it.
-    pub fn premium_cancel_request_args(
+    pub fn v8_cancel_request_args(
         &self,
         id: &str,
         chain_id: i64,
         nonce: &str,
         url: Option<&str>,
     ) -> Vec<String> {
-        self.premium(
+        self.v8(
             "cancel-request",
             &[
                 ("--id", id),
@@ -535,13 +608,8 @@ impl Rysk {
 
     /// Taker: takes a quote by id; the cli signs the confirmation and prints
     /// the settlement's transaction hash.
-    pub fn premium_execute_args(
-        &self,
-        quote_id: &str,
-        nonce: &str,
-        url: Option<&str>,
-    ) -> Vec<String> {
-        self.premium(
+    pub fn v8_execute_args(&self, quote_id: &str, nonce: &str, url: Option<&str>) -> Vec<String> {
+        self.v8(
             "execute",
             &[("--quote_id", quote_id), ("--nonce", nonce)],
             url,
@@ -634,6 +702,7 @@ mod tests {
     fn version_ordering_is_numeric_not_lexical() {
         assert!(parse_version("4.10.0") > parse_version("4.9.0"));
         assert!(parse_version("4.9.9") < Some(MIN_CLI_VERSION));
-        assert!(parse_version("5.3.0") >= Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.3.0") < Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.4.0") >= Some(MIN_CLI_VERSION));
     }
 }

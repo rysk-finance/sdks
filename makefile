@@ -57,22 +57,22 @@ build-cpp:
 	cmake --build $(CPP_DIR)/build
 
 # Local dev/e2e: the SDKs shell out to a CLI binary next to the package
-# (`./ryskV12` for TS, `./ryskV12cli` for python), which in published packages
+# (`./rysk` for TS, `./rysk` for python), which in published packages
 # is downloaded by
 # scripts/fetch_latest_release.sh. Build it from source instead.
 dev-bin:
-	cd $(CLI_DIR) && go build -ldflags="$(LDFLAGS)" -o ryskV12-dev
+	cd $(CLI_DIR) && go build -ldflags="$(LDFLAGS)" -o rysk-dev
 	$(MAKE) install-bin
 
-# Drop an already built $(CLI_DIR)/ryskV12-dev into the sdk packages. Split out
+# Drop an already built $(CLI_DIR)/rysk-dev into the sdk packages. Split out
 # of dev-bin so ci can place a binary it downloaded rather than compiling
 # go-ethereum a second time on a second runner.
 install-bin:
-	cp $(CLI_DIR)/ryskV12-dev $(TS_DIR)/ryskV12
-	cp $(CLI_DIR)/ryskV12-dev $(PY_DIR)/ryskV12cli
-	cp $(CLI_DIR)/ryskV12-dev $(RS_DIR)/ryskV12
-	cp $(CLI_DIR)/ryskV12-dev $(CPP_DIR)/ryskV12
-	chmod +x $(TS_DIR)/ryskV12 $(PY_DIR)/ryskV12cli $(RS_DIR)/ryskV12 $(CPP_DIR)/ryskV12
+	cp $(CLI_DIR)/rysk-dev $(TS_DIR)/rysk
+	cp $(CLI_DIR)/rysk-dev $(PY_DIR)/rysk
+	cp $(CLI_DIR)/rysk-dev $(RS_DIR)/rysk
+	cp $(CLI_DIR)/rysk-dev $(CPP_DIR)/rysk
+	chmod +x $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk $(CPP_DIR)/rysk
 	@echo "CLI $(VERSION) installed into ts, py, rs and cpp"
 
 test-py:
@@ -95,5 +95,5 @@ e2e: dev-bin build-cpp
 	ctest --test-dir $(CPP_DIR)/build --output-on-failure -R cli -V
 
 clean:
-	rm -f $(CLI_DIR)/ryskV12-* $(TS_DIR)/ryskV12 $(PY_DIR)/ryskV12cli $(RS_DIR)/ryskV12 $(CPP_DIR)/ryskV12
+	rm -f $(CLI_DIR)/rysk-* $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk $(CPP_DIR)/rysk
 	rm -rf $(TS_DIR)/dist $(PY_DIR)/dist $(RS_DIR)/target $(CPP_DIR)/build

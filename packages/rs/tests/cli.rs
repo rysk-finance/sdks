@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ryskv12::{Env, Quote, Request, Rysk, TypedDataDomain};
+use ryskv12::{Env, Leg, Quote, Request, RequestV2, Rysk, TypedDataDomain};
 
 /// well known test key; its address is the maker below
 const PK: &str = "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
@@ -21,7 +21,7 @@ const HANDLER: &str = "0x54f1cc396e08f0defbe956bcddf6abe46d61cb48";
 const ASSET: &str = "0x98d56648c9b7f3cb49531f4135115b5000ab1733";
 
 fn cli_path() -> String {
-    std::env::var("RYSK_CLI_PATH").unwrap_or_else(|_| "./ryskV12".to_string())
+    std::env::var("RYSK_CLI_PATH").unwrap_or_else(|_| "./rysk".to_string())
 }
 
 /// `None`, and a note on stderr, when there is no binary to drive. Rust has no
@@ -193,8 +193,8 @@ fn quote_batch_args(sdk: &Rysk, url: Option<&str>, entries: &[(String, Quote)]) 
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ));
-    std::fs::write(&path, sdk.premium_quote_batch(entries).unwrap()).unwrap();
-    sdk.premium_quote_batch_args(path.to_str().unwrap(), url)
+    std::fs::write(&path, sdk.v8_quote_batch(entries).unwrap()).unwrap();
+    sdk.v8_quote_batch_args(path.to_str().unwrap(), url)
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn rate_limit_and_missing_routes_are_told_apart() {
         }
     });
 
-    let args = sdk.premium_requests_args(MAKER, Some(&api.url));
+    let args = sdk.v8_requests_args(MAKER, Some(&api.url));
     let (code, _, stderr) = run(&sdk, &args);
     assert_ne!(code, 0);
     assert!(stderr.contains("rate limited"), "{stderr}");
@@ -315,7 +315,7 @@ fn the_key_travels_in_the_environment_not_argv() {
     let sdk = sdk_or_skip!();
     let api = FakeApi::new(|_| (204, Vec::new()));
 
-    let args = sdk.premium_cancel_args("24361", 84532, "43", Some(&api.url));
+    let args = sdk.v8_cancel_args("24361", 84532, "43", Some(&api.url));
     assert!(!args.iter().any(|a| a == "--private_key"));
     assert!(!args.iter().any(|a| a.contains(PK)), "the key is in argv");
 
@@ -412,7 +412,7 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
     };
 
     // 1. the taker opens a request on the pool, only this maker may quote
-    let pool = list(&tk, tk.premium_pools_args(url))
+    let pool = list(&tk, tk.v8_pools_args(url))
         .into_iter()
         .find(|p| p["address"].as_str().map(str::to_lowercase) == Some(pool_addr.clone()))
         .unwrap_or_else(|| panic!("pool {pool_addr} is not listed"));
@@ -444,14 +444,14 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
     std::fs::write(&file, requests.to_string()).unwrap();
     ok(
         &tk,
-        tk.premium_request_args(file.to_str().unwrap(), chain_id, &nonce(), url),
+        tk.v8_request_args(file.to_str().unwrap(), chain_id, &nonce(), url),
     );
     std::fs::remove_dir_all(&dir).ok();
 
     // 2. the maker polls its requests until that one shows up
     let mut request = None;
     for _ in 0..30 {
-        request = list(&mk, mk.premium_requests_args(&maker, url))
+        request = list(&mk, mk.v8_requests_args(&maker, url))
             .into_iter()
             .filter_map(|r| serde_json::from_value::<Request>(r).ok())
             .rfind(|r| r.taker.to_lowercase() == pool_addr);
@@ -490,7 +490,7 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
         n
     };
     let on_book = |n: &str| {
-        list(&mk, mk.premium_quotes_args(&maker, url))
+        list(&mk, mk.v8_quotes_args(&maker, url))
             .iter()
             .find(|q| as_text(&q["nonce"]) == n)
             .map(|q| as_text(&q["id"]))
@@ -500,10 +500,7 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
     let first = quote();
     let id = on_book(&first)
         .unwrap_or_else(|| panic!("quote with nonce {first} is not in the maker's live quotes"));
-    ok(
-        &mk,
-        mk.premium_cancel_args(&id, request.chain_id, &nonce(), url),
-    );
+    ok(&mk, mk.v8_cancel_args(&id, request.chain_id, &nonce(), url));
     assert_eq!(
         on_book(&first),
         None,
@@ -512,14 +509,14 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
 
     // 5-6. quote again, and the taker takes it from the request's book
     let second = quote();
-    let picked = list(&tk, tk.premium_request_quotes_args(&request_id, url))
+    let picked = list(&tk, tk.v8_request_quotes_args(&request_id, url))
         .into_iter()
         .find(|q| as_text(&q["nonce"]) == second)
         .map(|q| as_text(&q["id"]))
         .unwrap_or_else(|| {
             panic!("quote with nonce {second} is not on request {request_id}'s book")
         });
-    let tx = ok(&tk, tk.premium_execute_args(&picked, &nonce(), url));
+    let tx = ok(&tk, tk.v8_execute_args(&picked, &nonce(), url));
     assert!(
         tx.len() == 66 && tx.starts_with("0x") && tx[2..].chars().all(|c| c.is_ascii_hexdigit()),
         "not a transaction hash: {tx}"
@@ -529,4 +526,71 @@ fn testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade() {
         None,
         "quote {picked} is still live after the trade"
     );
+}
+
+#[test]
+fn turbo_the_cli_takes_the_sdks_request_quote_and_confirm() {
+    let sdk = sdk_or_skip!();
+    let rfq = serde_json::json!({
+        "chainId": 84532, "kind": 2, "underlyingAsset": HANDLER, "strikeAsset": ASSET,
+        "expiry": 1767225600u64, "quantity": "1000000000000000000", "taker": MAKER, "takerPays": false,
+        "legs": [
+            {"strike": "280000000000", "isPut": true, "isTakerBuy": true, "collateralAsset": ASSET, "collateralAmount": "0"},
+            {"strike": "300000000000", "isPut": true, "isTakerBuy": false, "collateralAsset": ASSET, "collateralAmount": "200000000"},
+        ],
+    });
+    let is_sig = |s: &serde_json::Value| {
+        let s = s.as_str().unwrap_or("");
+        s.len() == 132 && s.starts_with("0x") && s[2..].chars().all(|c| c.is_ascii_hexdigit())
+    };
+
+    let request = RequestV2 {
+        chain_id: 84532,
+        underlying_asset: HANDLER.into(),
+        strike_asset: ASSET.into(),
+        expiry: 1767225600,
+        quantity: "1000000000000000000".into(),
+        taker: MAKER.into(),
+        taker_pays: false,
+        legs: serde_json::from_value::<Vec<Leg>>(rfq["legs"].clone())
+            .unwrap()
+            .into_iter()
+            .map(|l| Leg {
+                collateral_amount: None,
+                ..l
+            })
+            .collect(),
+    };
+    let (code, stdout, stderr) = run(&sdk, &sdk.turbo_request_args(&request).unwrap());
+    assert_eq!(code, 0, "{stderr}");
+    let sent: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(sent["method"], "request");
+    assert_eq!(sent["params"]["legs"].as_array().unwrap().len(), 2);
+
+    let args = sdk.turbo_quote_args(
+        "rfq-1",
+        &rfq.to_string(),
+        MAKER,
+        "15000000000000000000",
+        "42",
+        1767139500,
+    );
+    let (code, stdout, stderr) = run(&sdk, &args);
+    assert_eq!(code, 0, "{stderr}");
+    let q: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(q["id"], "rfq-1");
+    assert_eq!(q["params"]["premiumAsset"], ASSET);
+    assert_eq!(q["params"]["legs"], rfq["legs"]);
+    assert!(is_sig(&q["params"]["signature"]), "{stdout}");
+
+    let api = FakeApi::json_ok(r#"{"gasFee":"1000"}"#);
+    let args = sdk.turbo_confirm_args(&q["params"].to_string(), "7", Some(&api.url));
+    let (code, stdout, stderr) = run(&sdk, &args);
+    assert_eq!(code, 0, "{stderr}");
+    let c: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(api.calls()[0].path, "/api/gas");
+    assert_eq!(c["params"]["gasFee"], "1000");
+    assert_eq!(c["params"]["quoteSignature"], q["params"]["signature"]);
+    assert_eq!(c["params"]["strike"], "300000000000");
+    assert!(is_sig(&c["params"]["signature"]), "{stdout}");
 }

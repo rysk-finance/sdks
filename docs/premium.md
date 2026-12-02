@@ -43,7 +43,7 @@ sequenceDiagram
 ### 1. The taker opens a request
 
 ```sh
-ryskV12 premium request --batch requests.json --chain_id 84532 --nonce <n>
+rysk v8 request --batch requests.json --chain_id 84532 --nonce <n>
 ```
 
 The batch is a json array, sent to the api exactly as written. Each request:
@@ -66,12 +66,12 @@ The batch is a json array, sent to the api exactly as written. Each request:
 The post is authenticated with EIP712 auth headers (`X-Chain-Id`, `X-Nonce`,
 `X-Signature`, signed under the `Authentication` domain). The api answers `201`
 with **no body**, because ids are assigned server side. Find the request again
-through `premium taker-requests --taker <pool>`.
+through `v8 taker-requests --taker <pool>`.
 
 ### 2. The maker finds it
 
 ```sh
-ryskV12 premium requests --maker <0xmaker>
+rysk v8 requests --maker <0xmaker>
 ```
 
 This lists the live requests the maker may quote. Each one carries a
@@ -81,7 +81,7 @@ nothing. Stay under the rate limit of 30 requests a second per ip.
 ### 3. The maker quotes
 
 ```sh
-ryskV12 premium quote --batch quotes.json        # a json array, or "-" for stdin
+rysk v8 quote --batch quotes.json        # a json array, or "-" for stdin
 ```
 
 A quote repeats the request's terms exactly and adds the maker's own fields:
@@ -100,9 +100,9 @@ that will not verify.
 The post returns no ids. A quote's id comes from the maker's own book:
 
 ```sh
-ryskV12 premium quotes --maker <0xmaker>         # live quotes; match on nonce
-ryskV12 premium quote-status --id <quote_id>     # one quote, whatever its status
-ryskV12 premium cancel --id <quote_id> --chain_id 84532 --nonce <n>
+rysk v8 quotes --maker <0xmaker>         # live quotes; match on nonce
+rysk v8 quote-status --id <quote_id>     # one quote, whatever its status
+rysk v8 cancel --id <quote_id> --chain_id 84532 --nonce <n>
 ```
 
 A quote stays on the book until it is taken, cancelled or past its
@@ -114,8 +114,8 @@ closes.
 The api pushes nothing, so a maker polls. Two reads answer it:
 
 ```sh
-ryskV12 premium trades --account <0xmaker> [--chain_id 84532] [--pool <0xpool>]
-ryskV12 premium quote-status --id <quote_id>
+rysk v8 trades --account <0xmaker> [--chain_id 84532] [--pool <0xpool>]
+rysk v8 quote-status --id <quote_id>
 ```
 
 - **`trades`** (`GET /api/trades`) lists the account's settled trades, newest
@@ -130,8 +130,8 @@ ryskV12 premium quote-status --id <quote_id>
 ### 4. The taker takes a quote
 
 ```sh
-ryskV12 premium request-quotes --id <request_id>
-ryskV12 premium execute --quote_id <quote_id> --nonce <n>
+rysk v8 request-quotes --id <request_id>
+rysk v8 execute --quote_id <quote_id> --nonce <n>
 ```
 
 `execute` reads the quote, its request and the pool's option handler from the
@@ -142,7 +142,7 @@ sends the transaction and answers `201` with its hash. The trade is final once
 that transaction is mined. A `400` whose body is none of the api's own messages
 is the chain's revert, passed through verbatim.
 
-To withdraw a request, use `premium cancel-request --id <request_id> --chain_id
+To withdraw a request, use `v8 cancel-request --id <request_id> --chain_id
 84532 --nonce <n>`. That also cancels every quote on it.
 
 ## Funds

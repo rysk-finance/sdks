@@ -260,7 +260,7 @@ func collateralAmount(api string, q Quote) (string, error) {
 }
 
 // gasFee is the api's estimate for settling this confirmation.
-func gasFee(api string, conf v12Confirmation) (string, error) {
+func gasFee(api string, conf any) (string, error) {
 	body, err := json.Marshal(conf)
 	if err != nil {
 		return "", err

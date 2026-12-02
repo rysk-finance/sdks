@@ -3,7 +3,7 @@
 Rust sdk to interact with [Rysk v12](https://rysk.finance).
 
 Like the typescript and python sdks, this one does not talk to the api itself.
-It builds argument lists for the `ryskV12` cli and spawns it, so the cli keeps
+It builds argument lists for the `rysk` cli and spawns it, so the cli keeps
 ownership of the signing key, the websocket and the eip712 signing, and all
 three sdks agree on flags by construction.
 
@@ -18,11 +18,11 @@ ryskv12 = "5"
 
 The cli binary is not bundled. Either download it from
 [releases](https://github.com/rysk-finance/sdks/releases) into your working
-directory as `ryskV12`, or let the sdk fetch it once at startup:
+directory as `rysk`, or let the sdk fetch it once at startup:
 
 ```rust
 let sdk = ryskv12::Rysk::new(ryskv12::Env::Testnet, private_key)?;
-sdk.setup()?; // blocking: downloads ./ryskV12 and makes it executable
+sdk.setup()?; // blocking: downloads ./rysk and makes it executable
 ```
 
 ## Quoting
@@ -31,7 +31,7 @@ sdk.setup()?; // blocking: downloads ./ryskV12 and makes it executable
 use ryskv12::{Env, NonceCounter, Quote, Rysk, TypedDataDomain};
 
 let sdk = Rysk::builder(Env::Testnet, private_key)
-    .cli_path("./ryskV12")
+    .cli_path("./rysk")
     .strict_version(true) // fail rather than warn on an old cli
     .build()?;
 
@@ -56,8 +56,8 @@ let quote = Quote {
 };
 
 // quotes are posted as a batch: a json array, from a file or `-` for stdin
-std::fs::write("quotes.json", sdk.premium_quote_batch(&[(request_id, quote)])?)?;
-let args = sdk.premium_quote_batch_args("quotes.json", None);
+std::fs::write("quotes.json", sdk.v8_quote_batch(&[(request_id, quote)])?)?;
+let args = sdk.v8_quote_batch_args("quotes.json", None);
 let status = sdk.execute_lines(&args, |line| println!("{line}"))?;
 ```
 
@@ -71,14 +71,14 @@ rfq signers. A request's `validUntil` is in **milliseconds**; see the cli README
 for its fields.
 
 ```rust
-sdk.premium_pools_args(None);
+sdk.v8_pools_args(None);
 // a json array of requests as the api takes them; answers with no body
-sdk.premium_request_args("requests.json", chain_id, &nonces.next()?, None);
-sdk.premium_taker_requests_args(&pool, None); // the pool's live requests
-sdk.premium_request_quotes_args(&request_id, None); // the quotes on one
-sdk.premium_cancel_request_args(&request_id, chain_id, &nonces.next()?, None);
+sdk.v8_request_args("requests.json", chain_id, &nonces.next()?, None);
+sdk.v8_taker_requests_args(&pool, None); // the pool's live requests
+sdk.v8_request_quotes_args(&request_id, None); // the quotes on one
+sdk.v8_cancel_request_args(&request_id, chain_id, &nonces.next()?, None);
 // take a quote: prints the settling transaction's hash
-sdk.premium_execute_args(&quote_id, &nonces.next()?, None);
+sdk.v8_execute_args(&quote_id, &nonces.next()?, None);
 ```
 
 ## The websocket flow
@@ -114,6 +114,31 @@ A listen-only connection, like `connect_args(&format!("rfqs/{asset}"))`, can go
 through `execute_lines` instead. A command the cli rejects comes back on
 stdout as a json-rpc error under the id the server would have used; the
 connection stays up.
+
+## Strategies (turbo)
+
+Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on the
+same sockets. Needs CLI 5.4.0 or newer. Quotes and confirmations take the rfq and
+the winning quote as json, as received, so their legs are signed verbatim.
+
+```rust
+use ryskv12::{Leg, RequestV2};
+
+ryskv12::send(&mut maker, &sdk.turbo_quote_args(&rfq_id, &rfq_json, &maker_address, "15000000000000000000", &nonce, valid_until))?;
+
+let request = RequestV2 {
+    chain_id: 999,
+    underlying_asset: "0x...".into(),
+    strike_asset: "0x...".into(),
+    expiry,
+    quantity: "1000000000000000000".into(),
+    taker: "0x...".into(),
+    taker_pays: false, // true on a debit spread
+    legs: vec![/* Leg { strike, is_put, is_taker_buy, collateral_asset, collateral_amount: None } */],
+};
+ryskv12::send(&mut taker, &sdk.turbo_request_args(&request)?)?;
+ryskv12::send(&mut taker, &sdk.turbo_confirm_args(&winning_quote_json, &nonce, None))?;
+```
 
 ## Approving and depositing
 

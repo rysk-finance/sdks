@@ -37,7 +37,7 @@ const (
 )
 
 var premiumAction = &Command{
-	Name:  "premium",
+	Name:  "v8",
 	Usage: "maker and taker actions against the premium rfq api",
 	Subcommands: []*Command{
 		// maker

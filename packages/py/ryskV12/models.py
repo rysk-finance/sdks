@@ -77,6 +77,31 @@ class Quote:
     domain: Optional[TypedDataDomain] = None
 
 
+@dataclass(frozen=True)
+class Leg:
+    """One option of a turbo strategy. The server sets collateralAmount and the
+    leg order."""
+
+    strike: str  # 1e8
+    isPut: bool
+    isTakerBuy: bool
+    collateralAsset: str
+    collateralAmount: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class RequestV2:
+    """A turbo strategy rfq, as a taker opens it."""
+
+    chainId: int
+    underlyingAsset: str
+    strikeAsset: str
+    expiry: int  # unix seconds, shared by every leg
+    quantity: str  # strategy units, 1e18
+    taker: str
+    legs: List[Leg]
+    takerPays: bool = False  # true exactly on a debit spread
+
 
 @dataclass(frozen=True)
 class Transfer:

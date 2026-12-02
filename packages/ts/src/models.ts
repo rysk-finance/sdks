@@ -63,6 +63,31 @@ export type Quote = {
   domain?: TypedDataDomain;
 };
 
+/** One option of a turbo strategy. The server sets `collateralAmount` and the leg order. */
+export type Leg = {
+  /** 1e8 */
+  strike: string;
+  isPut: boolean;
+  isTakerBuy: boolean;
+  collateralAsset: HexString;
+  collateralAmount?: string;
+};
+
+/** A turbo strategy rfq, as a taker opens it. */
+export type RequestV2 = {
+  chainId: number;
+  underlyingAsset: HexString;
+  strikeAsset: HexString;
+  /** unix seconds, shared by every leg */
+  expiry: number;
+  /** strategy units, 1e18 */
+  quantity: string;
+  taker: HexString;
+  /** true exactly on a debit spread */
+  takerPays?: boolean;
+  legs: Array<Leg>;
+};
+
 export type QuoteNotification = {
   rfqId: string;
   assetAddress: string;

@@ -56,7 +56,7 @@ The taker is a pool. Build the request from the pool's own fields
 ([fields](../../../docs/premium.md#1-the-taker-opens-a-request)):
 
 ```rust
-let pool = as_json(&taker, &taker.premium_pools_args(URL))?
+let pool = as_json(&taker, &taker.v8_pools_args(URL))?
     .into_iter()
     .find(|p| p["address"].as_str().is_some_and(|a| a.eq_ignore_ascii_case(POOL)))
     .ok_or("pool not listed")?;
@@ -79,18 +79,18 @@ std::fs::write("requests.json", json!([{
     "makers": [MAKER],                            // optional
 }]).to_string())?;
 
-run(&taker, &taker.premium_request_args("requests.json", chain_id, &nonces.next()?, URL))?;
+run(&taker, &taker.v8_request_args("requests.json", chain_id, &nonces.next()?, URL))?;
 ```
 
 It answers with no body. Find the request's id through
-`premium_taker_requests_args(&text(&pool["address"]), URL)`.
+`v8_taker_requests_args(&text(&pool["address"]), URL)`.
 
 ## 2. Maker: find requests
 
 Poll; the api pushes nothing, and allows 30 requests a second per ip.
 
 ```rust
-let requests: Vec<Request> = as_json(&maker, &maker.premium_requests_args(MAKER, URL))?
+let requests: Vec<Request> = as_json(&maker, &maker.v8_requests_args(MAKER, URL))?
     .into_iter()
     .filter_map(|r| serde_json::from_value(r).ok()) // anything not a request drops out
     .collect();
@@ -123,25 +123,25 @@ let mut batch = Vec::new();
 for r in &requests {
     batch.push((r.id.clone().unwrap_or_default(), quote_for(r, &mut nonces)?));
 }
-std::fs::write("quotes.json", maker.premium_quote_batch(&batch)?)?;
-run(&maker, &maker.premium_quote_batch_args("quotes.json", URL))?;
+std::fs::write("quotes.json", maker.v8_quote_batch(&batch)?)?;
+run(&maker, &maker.v8_quote_batch_args("quotes.json", URL))?;
 ```
 
-`premium_quote_batch` returns `Error::Domain` on a domain the CLI could not
+`v8_quote_batch` returns `Error::Domain` on a domain the CLI could not
 sign (a `salt`, another chain) before anything is written. The post returns no
 ids: match your live quotes on nonce.
 
 ```rust
-let book = as_json(&maker, &maker.premium_quotes_args(MAKER, URL))?;
+let book = as_json(&maker, &maker.v8_quotes_args(MAKER, URL))?;
 let (_, mine) = &batch[0];
 let quote_id = book.iter()
     .find(|q| text(&q["nonce"]) == mine.nonce)
     .map(|q| text(&q["id"]))
     .ok_or("quote not on the book")?;
 
-run(&maker, &maker.premium_quote_status_args(&quote_id, URL))?;
-run(&maker, &maker.premium_trades_args(MAKER, Some(CHAIN_ID), None, URL))?; // settled fills
-run(&maker, &maker.premium_cancel_args(&quote_id, CHAIN_ID, &nonces.next()?, URL))?;
+run(&maker, &maker.v8_quote_status_args(&quote_id, URL))?;
+run(&maker, &maker.v8_trades_args(MAKER, Some(CHAIN_ID), None, URL))?; // settled fills
+run(&maker, &maker.v8_cancel_args(&quote_id, CHAIN_ID, &nonces.next()?, URL))?;
 ```
 
 A quote lives until taken, cancelled or past `valid_until`; requote inside the
@@ -153,17 +153,17 @@ row carries the option, quantity and `txHash`, but not the quote id.
 ## 4. Taker: take a quote
 
 ```rust
-let quotes = as_json(&taker, &taker.premium_request_quotes_args(&request_id, URL))?;
+let quotes = as_json(&taker, &taker.v8_request_quotes_args(&request_id, URL))?;
 let best = quotes.iter()
     .max_by_key(|q| text(&q["price"]).parse::<u128>().unwrap_or(0))
     .ok_or("no quotes")?;
-let tx = run(&taker, &taker.premium_execute_args(&text(&best["id"]), &nonces.next()?, URL))?; // tx hash
+let tx = run(&taker, &taker.v8_execute_args(&text(&best["id"]), &nonces.next()?, URL))?; // tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```rust
-run(&taker, &taker.premium_cancel_request_args(&request_id, CHAIN_ID, &nonces.next()?, URL))?;
+run(&taker, &taker.v8_cancel_request_args(&request_id, CHAIN_ID, &nonces.next()?, URL))?;
 ```
 
 ## Funds

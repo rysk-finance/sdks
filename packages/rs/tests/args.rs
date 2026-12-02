@@ -1,7 +1,7 @@
 //! Mirrors the typescript and python arg-builder suites: the three sdks have to
 //! spell the cli's flags the same way, so these assert the same things.
 
-use ryskv12::{Env, NonceCounter, Quote, Rysk, Transfer, TypedDataDomain};
+use ryskv12::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Transfer, TypedDataDomain};
 
 const MAKER: &str = "0x1000000000000000000000000000000000000001";
 const HANDLER: &str = "0x2000000000000000000000000000000000000002";
@@ -62,7 +62,12 @@ fn has(args: &[String], flag: &str) -> bool {
 fn connect_addresses_the_env_url() {
     assert_eq!(
         sdk().connect_args("maker"),
-        vec!["connect", "--url", "wss://rip-testnet.rysk.finance/maker"]
+        vec![
+            "v12",
+            "connect",
+            "--url",
+            "wss://rip-testnet.rysk.finance/maker"
+        ]
     );
 }
 
@@ -209,35 +214,32 @@ fn websocket_quote_without_a_domain_sends_no_domain_flags() {
 #[test]
 fn premium_url_only_passed_when_given() {
     let sdk = sdk();
-    assert!(!has(&sdk.premium_requests_args(MAKER, None), "--url"));
+    assert!(!has(&sdk.v8_requests_args(MAKER, None), "--url"));
 
-    let args = sdk.premium_requests_args(MAKER, Some("http://localhost:8080"));
+    let args = sdk.v8_requests_args(MAKER, Some("http://localhost:8080"));
     assert_eq!(flag_value(&args, "--url"), "http://localhost:8080");
 
     // every premium subcommand takes it
+    assert!(has(&sdk.v8_quotes_args(MAKER, Some("http://x")), "--url"));
     assert!(has(
-        &sdk.premium_quotes_args(MAKER, Some("http://x")),
+        &sdk.v8_quote_status_args("id", Some("http://x")),
         "--url"
     ));
     assert!(has(
-        &sdk.premium_quote_status_args("id", Some("http://x")),
+        &sdk.v8_cancel_args("id", 1, "1", Some("http://x")),
         "--url"
     ));
     assert!(has(
-        &sdk.premium_cancel_args("id", 1, "1", Some("http://x")),
-        "--url"
-    ));
-    assert!(has(
-        &sdk.premium_quote_batch_args("f.json", Some("http://x")),
+        &sdk.v8_quote_batch_args("f.json", Some("http://x")),
         "--url"
     ));
     for args in [
-        sdk.premium_pools_args(Some("http://x")),
-        sdk.premium_request_args("r.json", 1, "1", Some("http://x")),
-        sdk.premium_taker_requests_args(MAKER, Some("http://x")),
-        sdk.premium_request_quotes_args("id", Some("http://x")),
-        sdk.premium_cancel_request_args("id", 1, "1", Some("http://x")),
-        sdk.premium_execute_args("id", "1", Some("http://x")),
+        sdk.v8_pools_args(Some("http://x")),
+        sdk.v8_request_args("r.json", 1, "1", Some("http://x")),
+        sdk.v8_taker_requests_args(MAKER, Some("http://x")),
+        sdk.v8_request_quotes_args("id", Some("http://x")),
+        sdk.v8_cancel_request_args("id", 1, "1", Some("http://x")),
+        sdk.v8_execute_args("id", "1", Some("http://x")),
     ] {
         assert_eq!(flag_value(&args, "--url"), "http://x", "{args:?}");
     }
@@ -246,11 +248,11 @@ fn premium_url_only_passed_when_given() {
 #[test]
 fn premium_taker_builders_spell_the_cli_flags() {
     let sdk = sdk();
-    assert_eq!(sdk.premium_pools_args(None), ["premium", "pools"]);
+    assert_eq!(sdk.v8_pools_args(None), ["v8", "pools"]);
     assert_eq!(
-        sdk.premium_request_args("r.json", 84532, "7", None),
+        sdk.v8_request_args("r.json", 84532, "7", None),
         [
-            "premium",
+            "v8",
             "request",
             "--batch",
             "r.json",
@@ -261,17 +263,17 @@ fn premium_taker_builders_spell_the_cli_flags() {
         ]
     );
     assert_eq!(
-        sdk.premium_taker_requests_args(MAKER, None),
-        ["premium", "taker-requests", "--taker", MAKER]
+        sdk.v8_taker_requests_args(MAKER, None),
+        ["v8", "taker-requests", "--taker", MAKER]
     );
     assert_eq!(
-        sdk.premium_request_quotes_args("req", None),
-        ["premium", "request-quotes", "--id", "req"]
+        sdk.v8_request_quotes_args("req", None),
+        ["v8", "request-quotes", "--id", "req"]
     );
     assert_eq!(
-        sdk.premium_cancel_request_args("req", 84532, "8", None),
+        sdk.v8_cancel_request_args("req", 84532, "8", None),
         [
-            "premium",
+            "v8",
             "cancel-request",
             "--id",
             "req",
@@ -282,15 +284,15 @@ fn premium_taker_builders_spell_the_cli_flags() {
         ]
     );
     assert_eq!(
-        sdk.premium_execute_args("q", "9", None),
-        ["premium", "execute", "--quote_id", "q", "--nonce", "9"]
+        sdk.v8_execute_args("q", "9", None),
+        ["v8", "execute", "--quote_id", "q", "--nonce", "9"]
     );
 }
 
 /// Serialises one quote with this domain as a batch, the only way a premium
 /// quote's domain is checked.
 fn batch(domain: Option<TypedDataDomain>) -> Result<String, ryskv12::Error> {
-    sdk().premium_quote_batch(&[("req".to_string(), Quote { domain, ..quote() })])
+    sdk().v8_quote_batch(&[("req".to_string(), Quote { domain, ..quote() })])
 }
 
 #[test]
@@ -345,7 +347,7 @@ fn premium_quote_batch_serialises_entries() {
         ..quote()
     };
     let json = sdk
-        .premium_quote_batch(&[
+        .v8_quote_batch(&[
             ("req-0".to_string(), with_domain.clone()),
             (
                 "req-1".to_string(),
@@ -376,7 +378,7 @@ fn premium_quote_batch_serialises_entries() {
 fn premium_quote_batch_refuses_unsignable_entries() {
     // nothing is written when one entry could not be signed
     let err = sdk()
-        .premium_quote_batch(&[("req".to_string(), quote())])
+        .v8_quote_batch(&[("req".to_string(), quote())])
         .unwrap_err();
     assert!(
         err.to_string().contains("missing verifyingContract"),
@@ -413,14 +415,14 @@ fn no_arg_builder_carries_the_private_key() {
             nonce: "1".into(),
         }),
         sdk.quote_args("rfq", &with_domain).unwrap(),
-        sdk.premium_requests_args(MAKER, None),
-        sdk.premium_quotes_args(MAKER, None),
-        sdk.premium_quote_status_args("id", None),
-        sdk.premium_quote_batch_args("batch.json", None),
-        sdk.premium_cancel_args("id", 84532, "43", None),
-        sdk.premium_request_args("r.json", 84532, "1", None),
-        sdk.premium_cancel_request_args("id", 84532, "1", None),
-        sdk.premium_execute_args("id", "1", None),
+        sdk.v8_requests_args(MAKER, None),
+        sdk.v8_quotes_args(MAKER, None),
+        sdk.v8_quote_status_args("id", None),
+        sdk.v8_quote_batch_args("batch.json", None),
+        sdk.v8_cancel_args("id", 84532, "43", None),
+        sdk.v8_request_args("r.json", 84532, "1", None),
+        sdk.v8_cancel_request_args("id", 84532, "1", None),
+        sdk.v8_execute_args("id", "1", None),
         sdk.will_redeem_args(84532, MAKER, ASSET, true, "1"),
         sdk.self_redeem_args(84532, "1", None, &[], None),
     ];
@@ -476,6 +478,7 @@ fn will_redeem_and_self_redeem_spell_the_cli_flags() {
     assert_eq!(
         sdk.will_redeem_args(84532, MAKER, ASSET, true, "7"),
         [
+            "v12",
             "will_redeem",
             "--chain_id",
             "84532",
@@ -494,6 +497,7 @@ fn will_redeem_and_self_redeem_spell_the_cli_flags() {
     assert_eq!(
         sdk.self_redeem_args(84532, "8", None, &[], None),
         [
+            "v12",
             "self-redeem",
             "--url",
             "https://rip-testnet.rysk.finance",
@@ -511,7 +515,7 @@ fn will_redeem_and_self_redeem_spell_the_cli_flags() {
             Some(1767225600),
             &[ASSET, MAKER],
             Some("http://x")
-        )[2..],
+        )[3..],
         [
             "http://x",
             "--chain_id",
@@ -530,18 +534,18 @@ fn will_redeem_and_self_redeem_spell_the_cli_flags() {
 fn premium_trades_filters_only_when_given() {
     let sdk = sdk();
     assert_eq!(
-        sdk.premium_trades_args(MAKER, None, None, None),
-        ["premium", "trades", "--account", MAKER]
+        sdk.v8_trades_args(MAKER, None, None, None),
+        ["v8", "trades", "--account", MAKER]
     );
     assert_eq!(
-        sdk.premium_trades_args(
+        sdk.v8_trades_args(
             MAKER,
             Some(84532),
             Some("0x6e37fb1f933f53f389a072277d7f942593a760dd"),
             Some("http://x")
         ),
         [
-            "premium",
+            "v8",
             "trades",
             "--account",
             MAKER,
@@ -553,4 +557,86 @@ fn premium_trades_filters_only_when_given() {
             "http://x"
         ]
     );
+}
+
+// ------------------------------------------------------------- turbo strategies
+
+fn leg(strike: &str, is_taker_buy: bool) -> Leg {
+    Leg {
+        strike: strike.into(),
+        is_put: true,
+        is_taker_buy,
+        collateral_asset: ASSET.into(),
+        collateral_amount: None,
+    }
+}
+
+fn request_v2() -> RequestV2 {
+    RequestV2 {
+        chain_id: 84532,
+        underlying_asset: HANDLER.into(),
+        strike_asset: ASSET.into(),
+        expiry: 1767225600,
+        quantity: "1000000000000000000".into(),
+        taker: MAKER.into(),
+        taker_pays: false,
+        legs: vec![leg("300000000000", false), leg("280000000000", true)],
+    }
+}
+
+#[test]
+fn turbo_request_spells_the_cli_flags_and_carries_the_legs_as_json() {
+    let args = sdk().turbo_request_args(&request_v2()).unwrap();
+    assert_eq!(&args[..2], ["turbo", "request"]);
+    assert_eq!(flag_value(&args, "--underlying"), HANDLER);
+    assert_eq!(flag_value(&args, "--strike_asset"), ASSET);
+    // an unset collateralAmount is left for the server, not sent as null
+    let legs: serde_json::Value = serde_json::from_str(flag_value(&args, "--legs")).unwrap();
+    assert_eq!(
+        legs,
+        serde_json::json!([
+            {"strike": "300000000000", "isPut": true, "isTakerBuy": false, "collateralAsset": ASSET},
+            {"strike": "280000000000", "isPut": true, "isTakerBuy": true, "collateralAsset": ASSET},
+        ])
+    );
+    assert!(!has(&args, "--taker_pays"));
+    let debit = RequestV2 {
+        taker_pays: true,
+        ..request_v2()
+    };
+    assert!(has(
+        &sdk().turbo_request_args(&debit).unwrap(),
+        "--taker_pays"
+    ));
+}
+
+#[test]
+fn turbo_quote_and_confirm_pass_json_through() {
+    let rysk = sdk();
+    let quote = rysk.turbo_quote_args("rfq-1", "{}", MAKER, "1", "42", 1767139500);
+    assert_eq!(&quote[..4], ["turbo", "quote", "--rfq_id", "rfq-1"]);
+    assert_eq!(flag_value(&quote, "--rfq"), "{}");
+    assert_eq!(flag_value(&quote, "--valid_until"), "1767139500");
+
+    let confirm = rysk.turbo_confirm_args("{}", "7", None);
+    assert_eq!(
+        confirm,
+        ["turbo", "confirm", "--quote", "{}", "--nonce", "7"]
+    );
+    assert_eq!(
+        flag_value(
+            &rysk.turbo_confirm_args("{}", "7", Some("http://api")),
+            "--api_url"
+        ),
+        "http://api"
+    );
+
+    for args in [
+        quote,
+        confirm,
+        rysk.turbo_request_args(&request_v2()).unwrap(),
+    ] {
+        assert!(!has(&args, KEY), "{} leaks the key", args[1]);
+        assert!(!has(&args, ""), "{} emits an empty arg", args[1]);
+    }
 }
