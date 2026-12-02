@@ -94,7 +94,7 @@ It answers with no body. Find the request's id through
 
 ## 2. Maker: find requests
 
-Poll; the api pushes nothing, and allows 30 requests a second per ip.
+Poll; the api does not push requests, and allows 30 requests a second per ip.
 
 ```cpp
 std::vector<Request> requests;
@@ -154,6 +154,8 @@ A quote lives until taken, cancelled or past `valid_until`; requote inside the
 
 To learn which quotes were filled, poll the settled trades, newest first. A
 row carries the option, quantity and `txHash`, but not the quote id.
+To hear of each fill as it settles instead, follow `trades` (see
+[Every trade](v12.md#every-trade)); poll to catch up after a restart.
 
 ## 4. Taker: take a quote
 

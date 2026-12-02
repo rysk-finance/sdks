@@ -49,6 +49,9 @@ export RYSK_PRIVATE_KEY=<hex private key>
 ./rysk v8 quotes --maker 0x...
 ```
 
+Reads, listening and `trades` take no key. With `RYSK_PRIVATE_KEY` unset or blank, a command that
+signs stops with `Required flag "private_key" not set` and nothing is sent.
+
 ## Usage
 
 The `rysk` CLI provides the following commands:
@@ -196,6 +199,27 @@ quote ... \
   --domain_version 0.0.0 \
   --domain_verifying_contract 0x0ff34dd648b68f09b199b60b91442e750fd13fdc
 ```
+
+---
+
+### `trades`
+
+Streams every settled trade, v12 and premium, once it is on chain: one json object per line on
+stdout, labelled `"source": "v12"` or `"v8"`, with strike, quantity and price in both e8 and e18.
+It follows the v12 api's `/trades` websocket and the premium api's `trades` subscription. Needs no key.
+
+```bash
+./rysk trades [--accounts <0xa,0xb>] [--v12_url <ws_url>] [--v8_url <ws_url>]
+```
+
+Flags
+
+- `--accounts`: Comma separated addresses; only trades one of them bought or sold. Left out, every trade.
+- `--v12_url`: The v12 trades websocket, `wss://v12.rysk.finance/trades` by default (or `RYSK_V12_TRADES_URL`).
+- `--v8_url`: The premium api's websocket, `wss://premium.rysk.finance/api/ws` by default (or `RYSK_V8_TRADES_URL`).
+
+It exits with an error when either feed drops, or sends nothing, not even a ping, for a minute. Rerun
+it, and backfill from `v8 trades` and `positions`.
 
 ---
 

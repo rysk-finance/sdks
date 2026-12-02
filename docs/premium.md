@@ -111,7 +111,16 @@ closes.
 
 ### Knowing a quote was filled
 
-The api pushes nothing, so a maker polls. Two reads answer it:
+The api's websocket pushes each settled trade once it is on chain. `rysk
+trades` follows it, together with the v12 feed, and prints one json line per
+trade, labelled `"source": "v8"` for these:
+
+```sh
+rysk trades --accounts <0xmaker>
+```
+
+It exits when a feed drops, so poll to catch up after a restart. Two reads
+answer it, and like every read here they need no key:
 
 ```sh
 rysk v8 trades --account <0xmaker> [--chain_id 84532] [--pool <0xpool>]
