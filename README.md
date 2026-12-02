@@ -42,7 +42,7 @@ environment, so a command that signs fails with
 | --- | --- |
 | `v12` | `connect` (and listening on it), `balances`, `positions`, `inventory` |
 | `v8` | `requests`, `quotes`, `quote-status`, `trades`, `pools`, `taker-requests`, `request-quotes` |
-| | `trades`, `version` |
+| top level | `trades`, `version` |
 
 `v12 request` and `turbo request` are not signed either, so a keyless client
 can still open an auction; it just cannot confirm one.
