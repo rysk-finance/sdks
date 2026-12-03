@@ -710,7 +710,7 @@ fn trades_follows_this_envs_feeds_and_filters_by_account_only_when_asked() {
 #[test]
 fn a_trade_line_parses() {
     let trade: Trade = serde_json::from_str(
-        r#"{"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","strikeE8":"1","priceE18":""}"#,
+        r#"{"source":"v8","chainId":1,"txHash":"0xa","timestamp":1767000000,"buyer":"0xb","strikeE8":"1","priceE18":""}"#,
     )
     .unwrap();
     assert_eq!(
@@ -722,4 +722,5 @@ fn a_trade_line_parses() {
         ),
         ("v8", 1, "0xb", "1")
     );
+    assert_eq!(trade.timestamp, 1767000000);
 }

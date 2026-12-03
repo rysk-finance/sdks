@@ -204,7 +204,7 @@ TEST(a_result_narrows_to_the_payload_or_gives_up) {
 }
 
 TEST(a_trade_line_parses_and_a_partial_one_does_not) {
-  auto line = Json::parse(R"({"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","seller":"0xc",
+  auto line = Json::parse(R"({"source":"v8","chainId":1,"txHash":"0xa","timestamp":1767000000,"buyer":"0xb","seller":"0xc",
     "underlying":"0xd","collateral":"0xe","expiry":1767225600,"isPut":true,
     "strikeE8":"1","strikeE18":"10000000000","quantityE8":"1","quantityE18":"10000000000",
     "priceE8":"","priceE18":"","totalPremium":"60000000","premiumAsset":""})");
@@ -216,6 +216,7 @@ TEST(a_trade_line_parses_and_a_partial_one_does_not) {
   CHECK_EQ(trade->source, std::string("v8"));
   CHECK_EQ(trade->expiry, std::int64_t(1767225600));
   CHECK_EQ(trade->price_e18, std::string(""));
+  CHECK_EQ(trade->timestamp, std::int64_t(1767000000));
   CHECK(!Trade::from_json(*Json::parse(R"({"source":"v12"})")).has_value());
 }
 

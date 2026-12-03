@@ -111,6 +111,7 @@ class Trade:
     source: Literal["v12", "v8"]  # v12: the websocket auction; v8: the premium rfq
     chainId: int
     txHash: str
+    timestamp: int  # unix seconds; tells a late, backlogged trade from a new one
     buyer: str  # of the option
     seller: str
     underlying: str

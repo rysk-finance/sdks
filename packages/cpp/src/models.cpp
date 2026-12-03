@@ -214,6 +214,7 @@ std::optional<Trade> Trade::from_json(const Json& value) {
   if (!need_string(value, "source", t.source)) return std::nullopt;
   if (!need_int(value, "chainId", t.chain_id)) return std::nullopt;
   if (!need_string(value, "txHash", t.tx_hash)) return std::nullopt;
+  if (!need_int(value, "timestamp", t.timestamp)) return std::nullopt;
   if (!need_string(value, "buyer", t.buyer)) return std::nullopt;
   if (!need_string(value, "seller", t.seller)) return std::nullopt;
   if (!need_string(value, "underlying", t.underlying)) return std::nullopt;

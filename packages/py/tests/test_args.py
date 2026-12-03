@@ -478,8 +478,10 @@ def test_trades_follows_this_envs_feeds_and_filters_by_account_only_when_asked(s
 
 
 def test_a_trade_line_parses():
-    trade = Trade.from_json('{"source":"v8","chainId":1,"txHash":"0xa","buyer":"0xb","priceE18":""}')
-    assert (trade.source, trade.chainId, trade.buyer, trade.priceE18, trade.seller) == ("v8", 1, "0xb", "", None)
+    trade = Trade.from_json('{"source":"v8","chainId":1,"txHash":"0xa","timestamp":1767000000,"buyer":"0xb","priceE18":""}')
+    assert (trade.source, trade.chainId, trade.timestamp, trade.buyer, trade.priceE18, trade.seller) == (
+        "v8", 1, 1767000000, "0xb", "", None
+    )
 
 
 def test_without_a_key_the_cli_sees_a_blank_one_never_this_process(monkeypatch):

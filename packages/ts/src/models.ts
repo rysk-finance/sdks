@@ -97,6 +97,8 @@ export type Trade = {
   source: "v12" | "v8";
   chainId: number;
   txHash: HexString;
+  /** unix seconds; tells a late, backlogged trade from a new one */
+  timestamp: number;
   /** of the option */
   buyer: HexString;
   seller: HexString;

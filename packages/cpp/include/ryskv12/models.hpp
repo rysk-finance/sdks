@@ -110,6 +110,7 @@ struct Trade {
   std::string source;  ///< "v12": the websocket auction; "v8": the premium rfq
   std::int64_t chain_id = 0;
   std::string tx_hash;
+  std::int64_t timestamp = 0;  ///< unix seconds; tells a late, backlogged trade from a new one
   std::string buyer;  ///< of the option
   std::string seller;
   std::string underlying;

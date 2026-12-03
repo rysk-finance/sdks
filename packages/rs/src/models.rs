@@ -155,6 +155,8 @@ pub struct Trade {
     pub source: String,
     pub chain_id: i64,
     pub tx_hash: String,
+    /// unix seconds; tells a late, backlogged trade from a new one
+    pub timestamp: i64,
     /// of the option
     pub buyer: String,
     pub seller: String,
