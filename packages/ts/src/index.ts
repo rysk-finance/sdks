@@ -66,6 +66,13 @@ const BASE_URLS: Record<Env, string> = {
   [Env.MAINNET]: "wss://v12.rysk.finance/",
 };
 
+/** The premium rfq api (v8) for each env. */
+const PREMIUM_URLS: Record<Env, string> = {
+  [Env.LOCAL]: "http://localhost",
+  [Env.TESTNET]: "https://insti-testnet.rysk.finance",
+  [Env.MAINNET]: "https://premium.rysk.finance",
+};
+
 const RELEASES_URL = "https://github.com/rysk-finance/sdks/releases";
 
 type Version = [number, number, number];
@@ -89,11 +96,14 @@ class Rysk {
   private _strictVersion: boolean;
 
   /**
+   * @param privateKey left out (or ""), the SDK is read only: the CLI gets no
+   * key, not even one in this process's environment, so every command that
+   * signs fails with `Required flag "private_key" not set` and the rest work.
    * @param strictVersion throw instead of warning when the CLI is too old.
    */
   constructor(
     env: Env,
-    privateKey: string,
+    privateKey: string = "",
     cliPath: string = "./rysk",
     strictVersion: boolean = false,
   ) {
@@ -312,11 +322,10 @@ class Rysk {
   }
 
   /**
-   * Base url of the premium rfq api. Left out of the args when not given, so the
-   * CLI's own default (production) applies; pass it for a local or staging api.
+   * `url` is the premium rfq api; left out, this env's.
    */
   private _v8(cmd: string, url: string | undefined, ...flags: string[]) {
-    return ["v8", cmd, ...flags, ...(url ? ["--url", url] : [])];
+    return ["v8", cmd, ...flags, "--url", url || PREMIUM_URLS[this._env]];
   }
 
   /** Requests this maker may quote, each carrying the domain to sign against. */
@@ -425,6 +434,22 @@ class Rysk {
    */
   public v8ExecuteArgs(quoteId: string, nonce: string, url?: string) {
     return this._v8("execute", url, "--quote_id", quoteId, "--nonce", nonce);
+  }
+
+  /**
+   * Every settled v12 and v8 trade on this env, one json `Trade` per stdout
+   * line: run it with `execute`. `accounts` keeps the trades one of them
+   * bought or sold.
+   */
+  public tradesArgs(accounts: Array<string> = []) {
+    return [
+      "trades",
+      "--v12_url",
+      this._url("trades"),
+      "--v8_url",
+      `${PREMIUM_URLS[this._env].replace(/^http/, "ws")}/api/ws`,
+      ...(accounts.length ? ["--accounts", accounts.join(",")] : []),
+    ];
   }
 
   public quoteArgs(rfqId: string, quote: Quote) {

@@ -25,6 +25,29 @@ How the two RFQ flows work end to end, whichever package you use:
 - [`docs/premium.md`](docs/premium.md): the HTTP premium RFQ. A pool opens
   requests, makers post signed quotes, and the pool takes one on chain.
 
+Every settled trade from both, already on chain, streams from `rysk trades`
+(`tradesArgs` / `trades_args` in the SDKs): one json trade per line, labelled
+`"source": "v12"` or `"v8"`, with strike, quantity and price in both e8 and
+e18, and a `timestamp`: a backlog indexed after a restart arrives late, and it
+tells that from new trades. `--accounts 0xA,0xB` keeps only the trades those accounts bought or sold.
+It needs no key, and exits when either feed drops: rerun it to resume.
+
+### Read only
+
+Build an SDK without a private key (or with `""`) to watch without trading. The
+CLI then gets a blank key, which hides any `RYSK_PRIVATE_KEY` in your
+environment, so a command that signs fails with
+`Required flag "private_key" not set`. These need no key:
+
+| | |
+| --- | --- |
+| `v12` | `connect` (and listening on it), `balances`, `positions`, `inventory` |
+| `v8` | `requests`, `quotes`, `quote-status`, `trades`, `pools`, `taker-requests`, `request-quotes` |
+| top level | `trades`, `version` |
+
+`v12 request` and `turbo request` are not signed either, so a keyless client
+can still open an auction; it just cannot confirm one.
+
 Each SDK declares the oldest CLI it works with, and warns (or fails, under
 `strict_version`) when the binary it finds is older. Release the CLI before the
 SDK that requires it.

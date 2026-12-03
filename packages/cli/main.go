@@ -15,6 +15,7 @@ var app = &Command{
 		v12Action,
 		premiumAction,
 		turboAction,
+		tradesAction,
 		versionAction,
 	},
 }

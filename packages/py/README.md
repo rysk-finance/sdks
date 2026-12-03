@@ -36,6 +36,9 @@ rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, strict_version=True)
 
 # and if you have no cli yet, setup() downloads one and returns its path
 cli_path = Rysk(env=Env.TESTNET, private_key=private_key).setup()
+
+# no key: read only, see "Read only" in the repo README
+watcher = Rysk(env=Env.TESTNET)
 ```
 
 The constructor checks the CLI's version (major, minor and patch) and warns when it is older than the
@@ -200,8 +203,8 @@ rysk_sdk.send(taker, rysk_sdk.turbo_confirm_args(winning_quote, nonce))  # the r
 ### Premium RFQ (maker)
 
 The premium RFQ api is plain HTTP, so these need no connection: each one runs the CLI
-once and prints the api's response on stdout. `url` is optional — leave it out for production, pass
-it for a local or staging api.
+once and prints the api's response on stdout. `url` is optional: left out, the env's premium api is
+used; pass it to point somewhere else.
 
 ```python
 from dataclasses import replace

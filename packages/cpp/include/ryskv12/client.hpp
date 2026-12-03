@@ -25,6 +25,8 @@ class Error : public std::runtime_error {
 /// Which api the cli connects to.
 enum class Env { Local, Testnet, Mainnet };
 const char* base_url(Env env);
+/// The premium rfq api (v8).
+const char* premium_url(Env env);
 
 /// Parses a leading semver out of `4.0.0`, `v4.0.0` or `4.0.0-rc1`. nullopt for
 /// anything without one, which is how a locally built cli reporting `dev` skips
@@ -87,6 +89,9 @@ class Rysk {
     bool strict_version = false;
   };
 
+  /// An empty `private_key` makes the client read only: the cli gets a blank
+  /// key, which hides any in this process's environment, so every command that
+  /// signs fails with `Required flag "private_key" not set` and the rest work.
   Rysk(Env env, std::string private_key, Options options);
   Rysk(Env env, std::string private_key);
 
@@ -179,6 +184,11 @@ class Rysk {
   std::vector<std::string> v8_execute_args(
       const std::string& quote_id, const std::string& nonce,
       std::optional<std::string> url = std::nullopt) const;
+
+  /// Every settled v12 and v8 trade on this env, one json `Trade` per stdout
+  /// line: run it with `run_lines`. `accounts` keeps the trades one of them
+  /// bought or sold.
+  std::vector<std::string> trades_args(const std::vector<std::string>& accounts = {}) const;
 
   /// Serialises (request id, quote) pairs into the json array
   /// `v8_quote_batch_args` reads, throwing on a domain the cli could not

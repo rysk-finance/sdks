@@ -152,9 +152,9 @@ test("quote sends the premium asset only when it is set", () => {
   assert.ok(!sdk().quoteArgs("rfq", quote()).includes("--premium_asset"));
 });
 
-test("premium url is only passed when given", () => {
+test("premium url is this env's unless given", () => {
   const rysk = sdk();
-  assert.ok(!rysk.v8RequestsArgs(MAKER).includes("--url"));
+  assert.equal(flagValue(rysk.v8RequestsArgs(MAKER), "--url"), "https://insti-testnet.rysk.finance");
   assert.equal(
     flagValue(rysk.v8RequestsArgs(MAKER, "http://localhost:8080"), "--url"),
     "http://localhost:8080",
@@ -334,7 +334,7 @@ test("will_redeem and self-redeem spell the cli's flags", () => {
 });
 
 test("premium trades filters only when given", () => {
-  assert.deepEqual(sdk().v8TradesArgs(MAKER), ["v8", "trades", "--account", MAKER]);
+  assert.deepEqual(sdk().v8TradesArgs(MAKER), ["v8", "trades", "--account", MAKER, "--url", "https://insti-testnet.rysk.finance"]);
   assert.deepEqual(sdk().v8TradesArgs(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x"), [
     "v8", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
   ]);
@@ -382,5 +382,36 @@ test("turbo quote and confirm pass json through, as a string or an object", () =
   for (const args of [fromObject, confirm, rysk.turboRequestArgs(requestV2())]) {
     assert.ok(!args.includes("test-key"), `${args[1]} leaks the key`);
     assert.ok(!args.includes(""), `${args[1]} emits an empty arg`);
+  }
+});
+
+test("trades follows this env's feeds and filters by account only when asked", () => {
+  assert.deepEqual(sdk().tradesArgs(), [
+    "trades",
+    "--v12_url",
+    "wss://rip-testnet.rysk.finance/trades",
+    "--v8_url",
+    "wss://insti-testnet.rysk.finance/api/ws",
+  ]);
+  const local = sdk();
+  local._env = Env.LOCAL;
+  assert.equal(flagValue(local.tradesArgs(), "--v8_url"), "ws://localhost/api/ws");
+  assert.equal(flagValue(sdk().tradesArgs([MAKER, HANDLER]), "--accounts"), `${MAKER},${HANDLER}`);
+});
+
+test("without a key the CLI sees a blank one, never this process's", async () => {
+  process.env.RYSK_PRIVATE_KEY = "leaked";
+  const versionCheck = Rysk.prototype._sdkVersionCheck;
+  Rysk.prototype._sdkVersionCheck = () => {};
+  try {
+    const readOnly = new Rysk(Env.TESTNET, undefined, "/usr/bin/env");
+    const lines = [];
+    const child = readOnly.execute();
+    child.on("message", (line) => lines.push(line.toString()));
+    await new Promise((resolve) => child.on("close", resolve));
+    assert.ok(lines.includes("RYSK_PRIVATE_KEY="), lines.join("\n"));
+  } finally {
+    delete process.env.RYSK_PRIVATE_KEY;
+    Rysk.prototype._sdkVersionCheck = versionCheck;
   }
 });

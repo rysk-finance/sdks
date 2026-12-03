@@ -36,6 +36,13 @@ ENV_URLS = {
     Env.MAINNET: "wss://v12.rysk.finance/",
 }
 
+# The premium rfq api (v8) for each env.
+PREMIUM_URLS = {
+    Env.LOCAL: "http://localhost",
+    Env.TESTNET: "https://insti-testnet.rysk.finance",
+    Env.MAINNET: "https://premium.rysk.finance",
+}
+
 
 class Rysk:
     _env: Env
@@ -46,14 +53,19 @@ class Rysk:
     def __init__(
         self,
         env: Env,
-        private_key: str,
+        private_key: Optional[str] = None,
         cli_path: str = "./rysk",
         strict_version: bool = False,
     ):
-        """strict_version raises instead of warning when the CLI is too old."""
+        """strict_version raises instead of warning when the CLI is too old.
+
+        Left out (or ""), private_key makes the SDK read only: the CLI gets no
+        key, not even one in this process's environment, so every command that
+        signs fails with `Required flag "private_key" not set` and the rest
+        work."""
         self._env = env
         self._cli_path = cli_path
-        self._private_key = private_key
+        self._private_key = private_key or ""
         self._strict_version = strict_version
         self._readers = set()
         self._sdk_version_check()
@@ -264,9 +276,8 @@ class Rysk:
         return args
 
     def _v8(self, cmd: str, url: Optional[str], *flags: str) -> List[str]:
-        """url is the premium rfq api's base. Left out, the CLI's own default
-        (production) applies; pass it for a local or staging api."""
-        return ["v8", cmd, *flags, *(["--url", url] if url else [])]
+        """url is the premium rfq api; left out, this env's."""
+        return ["v8", cmd, *flags, "--url", url or PREMIUM_URLS[self._env]]
 
     def v8_requests_args(self, maker: str, url: Optional[str] = None):
         """Requests this maker may quote, each carrying the domain to sign against."""
@@ -348,6 +359,16 @@ class Rysk:
         """Taker: takes a quote by id. The CLI signs the confirmation, the api
         settles it on chain, and the transaction hash is printed."""
         return self._v8("execute", url, "--quote_id", quote_id, "--nonce", nonce)
+
+    def trades_args(self, accounts: List[str] = []):
+        """Every settled v12 and v8 trade on this env, one json Trade per stdout
+        line: run it with execute or execute_async. accounts keeps the trades
+        one of them bought or sold."""
+        v8_ws = PREMIUM_URLS[self._env].replace("http", "ws", 1)
+        args = ["trades", "--v12_url", self._url("trades"), "--v8_url", f"{v8_ws}/api/ws"]
+        if accounts:
+            args += ["--accounts", ",".join(accounts)]
+        return args
 
     def quote_args(self, rfq_id: str, quote: Quote):
         base = [

@@ -11,6 +11,7 @@ from ryskV12.models import (
     Quote,
     Request,
     RequestV2,
+    Trade,
     Transfer,
     TypedDataDomain,
     is_error_data,
@@ -159,22 +160,23 @@ def test_quote_sends_premium_asset_only_when_set(sdk):
     assert "--premium_asset" not in sdk.quote_args("rfq", quote())
 
 
-def test_premium_url_only_passed_when_given(sdk):
-    assert "--url" not in sdk.v8_requests_args(MAKER)
+def test_premium_url_is_this_envs_unless_given(sdk):
+    assert flag_value(sdk.v8_requests_args(MAKER), "--url") == "https://insti-testnet.rysk.finance"
     args = sdk.v8_requests_args(MAKER, "http://localhost:8080")
     assert flag_value(args, "--url") == "http://localhost:8080"
 
 
 def test_premium_taker_builders(sdk):
     url = "http://localhost:8080"
-    assert sdk.v8_pools_args() == ["v8", "pools"]
+    env_url = ["--url", "https://insti-testnet.rysk.finance"]
+    assert sdk.v8_pools_args() == ["v8", "pools", *env_url]
     assert sdk.v8_request_args("-", 84532, "43", url) == [
         "v8", "request", "--batch", "-", "--chain_id", "84532", "--nonce", "43", "--url", url,
     ]
-    assert sdk.v8_taker_requests_args(MAKER) == ["v8", "taker-requests", "--taker", MAKER]
-    assert sdk.v8_request_quotes_args("r1") == ["v8", "request-quotes", "--id", "r1"]
+    assert sdk.v8_taker_requests_args(MAKER) == ["v8", "taker-requests", "--taker", MAKER, *env_url]
+    assert sdk.v8_request_quotes_args("r1") == ["v8", "request-quotes", "--id", "r1", *env_url]
     assert sdk.v8_cancel_request_args("r1", 84532, "43") == [
-        "v8", "cancel-request", "--id", "r1", "--chain_id", "84532", "--nonce", "43",
+        "v8", "cancel-request", "--id", "r1", "--chain_id", "84532", "--nonce", "43", *env_url,
     ]
     assert sdk.v8_execute_args("q1", "43", url) == [
         "v8", "execute", "--quote_id", "q1", "--nonce", "43", "--url", url,
@@ -406,7 +408,7 @@ def test_will_redeem_and_self_redeem(sdk):
 
 
 def test_premium_trades_filters_only_when_given(sdk):
-    assert sdk.v8_trades_args(MAKER) == ["v8", "trades", "--account", MAKER]
+    assert sdk.v8_trades_args(MAKER) == ["v8", "trades", "--account", MAKER, "--url", "https://insti-testnet.rysk.finance"]
     assert sdk.v8_trades_args(MAKER, 84532, "0x6e37fb1f933f53f389a072277d7f942593a760dd", "http://x") == [
         "v8", "trades", "--account", MAKER, "--chain_id", "84532", "--pool", "0x6e37fb1f933f53f389a072277d7f942593a760dd", "--url", "http://x",
     ]
@@ -460,3 +462,31 @@ def test_turbo_quote_and_confirm_pass_json_through(sdk):
     for args in (from_dict, confirm, sdk.turbo_request_args(request_v2())):
         assert "test-key" not in args
         assert "" not in args
+
+
+def test_trades_follows_this_envs_feeds_and_filters_by_account_only_when_asked(sdk):
+    assert sdk.trades_args() == [
+        "trades",
+        "--v12_url",
+        "wss://rip-testnet.rysk.finance/trades",
+        "--v8_url",
+        "wss://insti-testnet.rysk.finance/api/ws",
+    ]
+    sdk._env = Env.LOCAL
+    assert flag_value(sdk.trades_args(), "--v8_url") == "ws://localhost/api/ws"
+    assert flag_value(sdk.trades_args([MAKER, HANDLER]), "--accounts") == f"{MAKER},{HANDLER}"
+
+
+def test_a_trade_line_parses():
+    trade = Trade.from_json('{"source":"v8","chainId":1,"txHash":"0xa","timestamp":1767000000,"buyer":"0xb","priceE18":""}')
+    assert (trade.source, trade.chainId, trade.timestamp, trade.buyer, trade.priceE18, trade.seller) == (
+        "v8", 1, 1767000000, "0xb", "", None
+    )
+
+
+def test_without_a_key_the_cli_sees_a_blank_one_never_this_process(monkeypatch):
+    monkeypatch.setenv("RYSK_PRIVATE_KEY", "leaked")
+    monkeypatch.setattr(Rysk, "_sdk_version_check", lambda self: None)
+    read_only = Rysk(Env.TESTNET, cli_path="/usr/bin/env")
+    out, _ = read_only.execute().communicate()
+    assert "RYSK_PRIVATE_KEY=" in out.splitlines()

@@ -16,7 +16,8 @@ from ryskV12.client import Rysk, Env
 from ryskV12.models import Quote, Request, is_request
 from ryskV12.nonce import NonceCounter
 
-URL = "https://insti-testnet.rysk.finance"   # None for production
+# the premium api is the env's: Env.TESTNET is https://insti-testnet.rysk.finance;
+# url= overrides it
 
 maker = Rysk(Env.TESTNET, private_key=MAKER_KEY)
 taker = Rysk(Env.TESTNET, private_key=TAKER_KEY)   # an rfq signer on the pool
@@ -42,7 +43,7 @@ The taker is a pool. Build the request from the pool's own fields
 ([fields](../../../docs/premium.md#1-the-taker-opens-a-request)):
 
 ```python
-pool = next(p for p in as_json(taker, taker.v8_pools_args(URL)) if p["address"].lower() == POOL)
+pool = next(p for p in as_json(taker, taker.v8_pools_args()) if p["address"].lower() == POOL)
 
 with open("requests.json", "w") as f:
     json.dump([{
@@ -62,20 +63,20 @@ with open("requests.json", "w") as f:
         "makers": [MAKER],                            # optional
     }], f)
 
-run(taker, taker.v8_request_args("requests.json", pool["chainId"], nonces.next(), URL))
+run(taker, taker.v8_request_args("requests.json", pool["chainId"], nonces.next()))
 ```
 
 It answers with no body. Find the request's id through
-`v8_taker_requests_args(pool["address"], URL)`.
+`v8_taker_requests_args(pool["address"])`.
 
 ## 2. Maker: find requests
 
-Poll; the api pushes nothing, and allows 30 requests a second per ip.
+Poll; the api does not push requests, and allows 30 requests a second per ip.
 
 ```python
 requests = [
     Request.from_json(r)
-    for r in as_json(maker, maker.v8_requests_args(MAKER, URL))
+    for r in as_json(maker, maker.v8_requests_args(MAKER))
     if is_request(r)
 ]
 ```
@@ -104,7 +105,7 @@ def quote_for(r: Request) -> Quote:
 batch = [(r.id, quote_for(r)) for r in requests]
 with open("quotes.json", "w") as f:
     f.write(maker.v8_quote_batch(batch))
-run(maker, maker.v8_quote_batch_args("quotes.json", URL))
+run(maker, maker.v8_quote_batch_args("quotes.json"))
 ```
 
 `v8_quote_batch` raises on a domain the CLI could not sign (a `salt`,
@@ -112,13 +113,13 @@ another chain) before anything is written. The post returns no ids: match your
 live quotes on nonce.
 
 ```python
-book = as_json(maker, maker.v8_quotes_args(MAKER, URL))
+book = as_json(maker, maker.v8_quotes_args(MAKER))
 _, mine = batch[0]
 quote_id = next(str(q["id"]) for q in book if str(q["nonce"]) == mine.nonce)
 
-run(maker, maker.v8_quote_status_args(quote_id, URL))
-run(maker, maker.v8_trades_args(MAKER, CHAIN_ID, url=URL))  # settled fills
-run(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL))
+run(maker, maker.v8_quote_status_args(quote_id))
+run(maker, maker.v8_trades_args(MAKER, CHAIN_ID))  # settled fills
+run(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next()))
 ```
 
 A quote lives until taken, cancelled or past `validUntil`; requote inside the
@@ -126,19 +127,21 @@ A quote lives until taken, cancelled or past `validUntil`; requote inside the
 
 To learn which quotes were filled, poll the settled trades, newest first. A
 row carries the option, quantity and `txHash`, but not the quote id.
+To hear of each fill as it settles instead, follow `trades` (see
+[Every trade](v12.md#every-trade)); poll to catch up after a restart.
 
 ## 4. Taker: take a quote
 
 ```python
-quotes = as_json(taker, taker.v8_request_quotes_args(request_id, URL))
+quotes = as_json(taker, taker.v8_request_quotes_args(request_id))
 best = max(quotes, key=lambda q: int(q["price"]))
-tx = run(taker, taker.v8_execute_args(str(best["id"]), nonces.next(), URL))  # tx hash
+tx = run(taker, taker.v8_execute_args(str(best["id"]), nonces.next()))  # tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```python
-run(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL))
+run(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next()))
 ```
 
 ## Funds

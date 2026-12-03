@@ -22,7 +22,8 @@ the real testnet api.
 
 using namespace ryskv12;
 
-const std::optional<std::string> URL = "https://insti-testnet.rysk.finance";  // std::nullopt for production
+// the premium api is the env's: Env::Testnet is https://insti-testnet.rysk.finance;
+// a url as the last argument overrides it
 
 Rysk maker(Env::Testnet, MAKER_KEY);
 Rysk taker(Env::Testnet, TAKER_KEY);   // an rfq signer on the pool
@@ -64,7 +65,7 @@ The taker is a pool. Build the request from the pool's own fields
 
 ```cpp
 Json pool;
-for (const Json& p : as_list(taker, taker.v8_pools_args(URL)))
+for (const Json& p : as_list(taker, taker.v8_pools_args()))
   if (lower(text(p["address"])) == POOL) pool = p;
 std::int64_t chain_id = pool["chainId"].as_int().value_or(0);
 
@@ -86,19 +87,19 @@ Json::Object request{
 };
 std::ofstream("requests.json") << Json(Json::Array{Json(std::move(request))}).dump();
 
-ok(taker, taker.v8_request_args("requests.json", chain_id, nonces.next(), URL));
+ok(taker, taker.v8_request_args("requests.json", chain_id, nonces.next()));
 ```
 
 It answers with no body. Find the request's id through
-`v8_taker_requests_args(text(pool["address"]), URL)`.
+`v8_taker_requests_args(text(pool["address"]))`.
 
 ## 2. Maker: find requests
 
-Poll; the api pushes nothing, and allows 30 requests a second per ip.
+Poll; the api does not push requests, and allows 30 requests a second per ip.
 
 ```cpp
 std::vector<Request> requests;
-for (const Json& r : as_list(maker, maker.v8_requests_args(MAKER, URL)))
+for (const Json& r : as_list(maker, maker.v8_requests_args(MAKER)))
   if (auto parsed = Request::from_json(r)) requests.push_back(*parsed);  // nullopt: not a request
 ```
 
@@ -132,7 +133,7 @@ Quote quote_for(const Request& r) {
 std::vector<std::pair<std::string, Quote>> batch;
 for (const Request& r : requests) batch.emplace_back(r.id.value_or(""), quote_for(r));
 std::ofstream("quotes.json") << maker.v8_quote_batch(batch);
-ok(maker, maker.v8_quote_batch_args("quotes.json", URL));
+ok(maker, maker.v8_quote_batch_args("quotes.json"));
 ```
 
 `v8_quote_batch` throws `ryskv12::Error` on a domain the CLI could not
@@ -141,12 +142,12 @@ ids: match your live quotes on nonce.
 
 ```cpp
 std::string quote_id;
-for (const Json& q : as_list(maker, maker.v8_quotes_args(MAKER, URL)))
+for (const Json& q : as_list(maker, maker.v8_quotes_args(MAKER)))
   if (text(q["nonce"]) == batch[0].second.nonce) quote_id = text(q["id"]);
 
-ok(maker, maker.v8_quote_status_args(quote_id, URL));
-ok(maker, maker.v8_trades_args(MAKER, CHAIN_ID, std::nullopt, URL));  // settled fills
-ok(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next(), URL));
+ok(maker, maker.v8_quote_status_args(quote_id));
+ok(maker, maker.v8_trades_args(MAKER, CHAIN_ID));  // settled fills
+ok(maker, maker.v8_cancel_args(quote_id, CHAIN_ID, nonces.next()));
 ```
 
 A quote lives until taken, cancelled or past `valid_until`; requote inside the
@@ -154,6 +155,8 @@ A quote lives until taken, cancelled or past `valid_until`; requote inside the
 
 To learn which quotes were filled, poll the settled trades, newest first. A
 row carries the option, quantity and `txHash`, but not the quote id.
+To hear of each fill as it settles instead, follow `trades` (see
+[Every trade](v12.md#every-trade)); poll to catch up after a restart.
 
 ## 4. Taker: take a quote
 
@@ -163,16 +166,16 @@ auto cheaper = [](const Json& a, const Json& b) {
   std::string x = text(a["price"]), y = text(b["price"]);
   return x.size() != y.size() ? x.size() < y.size() : x < y;
 };
-Json::Array quotes = as_list(taker, taker.v8_request_quotes_args(request_id, URL));
+Json::Array quotes = as_list(taker, taker.v8_request_quotes_args(request_id));
 if (quotes.empty()) throw std::runtime_error("no quotes yet");
 const Json& best = *std::max_element(quotes.begin(), quotes.end(), cheaper);
-std::string tx = ok(taker, taker.v8_execute_args(text(best["id"]), nonces.next(), URL));  // tx hash
+std::string tx = ok(taker, taker.v8_execute_args(text(best["id"]), nonces.next()));  // tx hash
 ```
 
 Or withdraw the request and every quote on it:
 
 ```cpp
-ok(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next(), URL));
+ok(taker, taker.v8_cancel_request_args(request_id, CHAIN_ID, nonces.next()));
 ```
 
 ## Funds
