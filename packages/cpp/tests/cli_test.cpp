@@ -25,11 +25,11 @@
 #include <vector>
 
 #include "harness.hpp"
-#include "ryskv12/client.hpp"
-#include "ryskv12/json.hpp"
+#include "rysk/client.hpp"
+#include "rysk/json.hpp"
 #include "trim.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 /// well known test key; its address is the maker below
 static const char* const PK =
@@ -546,6 +546,17 @@ TEST(testnet_open_an_rfq_quote_cancel_requote_and_take_the_trade) {
   Json tx = ok(taker_sdk, taker_sdk.v8_execute_args(picked, nonce(), url));
   CHECK_MSG(std::regex_match(text(tx), std::regex("0x[0-9a-fA-F]{64}")), text(tx));
   CHECK_MSG(on_book(second).empty(), "quote " + picked + " is still live after the trade");
+}
+
+// Without a key the cli sees a blank one, never this process's.
+TEST(without_a_key_the_cli_sees_a_blank_one) {
+  ::setenv("RYSK_PRIVATE_KEY", "leaked", 1);
+  Rysk::Options options;
+  options.cli_path = "/usr/bin/env";
+  Output out = Rysk(Env::Testnet, "", options).run({});
+  ::unsetenv("RYSK_PRIVATE_KEY");
+  CHECK(out.out.find("\nRYSK_PRIVATE_KEY=\n") != std::string::npos ||
+        out.out.rfind("RYSK_PRIVATE_KEY=\n", 0) == 0);
 }
 
 HARNESS_MAIN()

@@ -8,7 +8,7 @@ pub const RELEASES_URL: &str = "https://github.com/rysk-finance/sdks/releases";
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks'
 /// `_minSdkVersion` / `_min_sdk_version`.
-const MIN_CLI_VERSION: (u64, u64, u64) = (5, 4, 0);
+const MIN_CLI_VERSION: (u64, u64, u64) = (5, 5, 0);
 
 const DEFAULT_CLI_PATH: &str = "./rysk";
 
@@ -30,6 +30,15 @@ impl Env {
             Env::Local => "ws://localhost:8000/",
             Env::Testnet => "wss://rip-testnet.rysk.finance/",
             Env::Mainnet => "wss://v12.rysk.finance/",
+        }
+    }
+
+    /// The premium rfq api (v8).
+    pub fn premium_url(&self) -> &'static str {
+        match self {
+            Env::Local => "http://localhost",
+            Env::Testnet => "https://insti-testnet.rysk.finance",
+            Env::Mainnet => "https://premium.rysk.finance",
         }
     }
 }
@@ -113,6 +122,10 @@ impl RyskBuilder {
 
 impl Rysk {
     /// A client against `./rysk`, warning rather than failing on an old cli.
+    ///
+    /// An empty `private_key` makes it read only: the cli gets a blank key,
+    /// which hides any in this process's environment, so every command that
+    /// signs fails with `Required flag "private_key" not set` and the rest work.
     pub fn new(env: Env, private_key: impl Into<String>) -> Result<Self, Error> {
         Self::builder(env, private_key).build()
     }
@@ -455,17 +468,17 @@ impl Rysk {
         args
     }
 
-    /// `premium <sub>` with its flags, then `--url` last. The url is left out
-    /// when not given, so the cli's own default (production) applies; pass it
-    /// for a local or staging api.
+    /// `v8 <sub>` with its flags, then `--url` last: `url`, or this env's
+    /// premium api.
     fn v8(&self, sub: &str, flags: &[(&str, &str)], url: Option<&str>) -> Vec<String> {
         let mut args = vec!["v8".to_string(), sub.to_string()];
         for (flag, value) in flags {
             pair(&mut args, flag, value);
         }
-        if let Some(url) = url.filter(|u| !u.is_empty()) {
-            pair(&mut args, "--url", url);
-        }
+        let url = url
+            .filter(|u| !u.is_empty())
+            .unwrap_or(self.env.premium_url());
+        pair(&mut args, "--url", url);
         args
     }
 
@@ -615,6 +628,20 @@ impl Rysk {
             url,
         )
     }
+
+    /// Every settled v12 and v8 trade on this env, one json
+    /// [`Trade`](crate::Trade) per stdout line. `accounts` keeps the trades one
+    /// of them bought or sold.
+    pub fn trades_args(&self, accounts: &[&str]) -> Vec<String> {
+        let mut args = vec!["trades".to_string()];
+        pair(&mut args, "--v12_url", self.url("trades"));
+        let v8 = self.env.premium_url().replacen("http", "ws", 1);
+        pair(&mut args, "--v8_url", format!("{v8}/api/ws"));
+        if !accounts.is_empty() {
+            pair(&mut args, "--accounts", accounts.join(","));
+        }
+        args
+    }
 }
 
 /// Turns a quote's domain into the cli's domain flags, rejecting one the cli
@@ -703,6 +730,6 @@ mod tests {
         assert!(parse_version("4.10.0") > parse_version("4.9.0"));
         assert!(parse_version("4.9.9") < Some(MIN_CLI_VERSION));
         assert!(parse_version("5.3.0") < Some(MIN_CLI_VERSION));
-        assert!(parse_version("5.4.0") >= Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.5.0") >= Some(MIN_CLI_VERSION));
     }
 }

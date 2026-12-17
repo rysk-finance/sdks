@@ -1,11 +1,11 @@
-#include "ryskv12/models.hpp"
+#include "rysk/models.hpp"
 
 #include <cerrno>
 #include <cstdlib>
 
 #include "trim.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 namespace {
 
 // A required field: present and of the right type, or the whole parse fails.
@@ -208,6 +208,30 @@ std::optional<QuoteNotification> QuoteNotification::from_json(const Json& value)
   return note;
 }
 
+std::optional<Trade> Trade::from_json(const Json& value) {
+  if (!value.is_object()) return std::nullopt;
+  Trade t;
+  if (!need_string(value, "source", t.source)) return std::nullopt;
+  if (!need_int(value, "chainId", t.chain_id)) return std::nullopt;
+  if (!need_string(value, "txHash", t.tx_hash)) return std::nullopt;
+  if (!need_int(value, "timestamp", t.timestamp)) return std::nullopt;
+  if (!need_string(value, "buyer", t.buyer)) return std::nullopt;
+  if (!need_string(value, "seller", t.seller)) return std::nullopt;
+  if (!need_string(value, "underlying", t.underlying)) return std::nullopt;
+  if (!need_string(value, "collateral", t.collateral)) return std::nullopt;
+  if (!need_int(value, "expiry", t.expiry)) return std::nullopt;
+  if (!need_bool(value, "isPut", t.is_put)) return std::nullopt;
+  if (!need_string(value, "strikeE8", t.strike_e8)) return std::nullopt;
+  if (!need_string(value, "strikeE18", t.strike_e18)) return std::nullopt;
+  if (!need_string(value, "quantityE8", t.quantity_e8)) return std::nullopt;
+  if (!need_string(value, "quantityE18", t.quantity_e18)) return std::nullopt;
+  if (!need_string(value, "priceE8", t.price_e8)) return std::nullopt;
+  if (!need_string(value, "priceE18", t.price_e18)) return std::nullopt;
+  if (!need_string(value, "totalPremium", t.total_premium)) return std::nullopt;
+  if (!need_string(value, "premiumAsset", t.premium_asset)) return std::nullopt;
+  return t;
+}
+
 // ------------------------------------------------------------------ responses
 
 std::optional<ErrorData> ErrorData::from_json(const Json& value) {
@@ -247,4 +271,4 @@ std::optional<JsonRpcResponse> JsonRpcResponse::parse(std::string_view text) {
   return from_json(*value);
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

@@ -1,4 +1,4 @@
-# ryskv12 (C++)
+# rysk (C++)
 
 C++ sdk to interact with [Rysk v12](https://rysk.finance).
 
@@ -23,10 +23,17 @@ As a subproject:
 
 ```cmake
 add_subdirectory(sdks/packages/cpp)
-target_link_libraries(your_app PRIVATE ryskv12::ryskv12)
+target_link_libraries(your_app PRIVATE rysk::rysk)
 ```
 
-`RYSKV12_BUILD_TESTS` defaults on for a top level build and off as a subproject.
+`RYSK_BUILD_TESTS` defaults on for a top level build and off as a subproject.
+
+Coming from `cpp-v5.3.0`:
+
+- The target, headers and namespace were named `ryskv12`. Link `rysk::rysk`, include
+  `rysk/...` and use `namespace rysk`.
+- Every `premium_*` method is now `v8_*`: `premium_quote_batch` is `v8_quote_batch`.
+- The cli is `./rysk` by default, not `./ryskV12`, and a cli older than 5.4.0 will not work.
 
 The cli binary is not bundled. Download it from
 [releases](https://github.com/rysk-finance/sdks/releases) into your working
@@ -35,17 +42,18 @@ directory as `rysk`, or call `setup()` once at startup.
 ## Quoting
 
 ```cpp
-#include "ryskv12/client.hpp"
-#include "ryskv12/nonce.hpp"
+#include "rysk/client.hpp"
+#include "rysk/nonce.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 Rysk::Options options;
 options.cli_path = "./rysk";
 options.strict_version = true;  // throw rather than warn on an old cli
 Rysk sdk(Env::Testnet, private_key, options);
-// the premium api: Env does not choose it, and without a url the cli uses production
-const std::string url = "https://insti-testnet.rysk.finance";
+// an empty key: read only, see "Read only" in the repo README
+Rysk watcher(Env::Testnet, "", options);
+// the premium api is the env's (Env::Testnet: https://insti-testnet.rysk.finance)
 
 NonceCounter nonces;
 
@@ -67,13 +75,13 @@ quote.domain        = request.type_data_domain;
 
 // one quote or a whole strip, in one api call
 std::ofstream("batch.json") << sdk.v8_quote_batch({{request_id, quote}});
-Output result = sdk.run(sdk.v8_quote_batch_args("batch.json", url));
+Output result = sdk.run(sdk.v8_quote_batch_args("batch.json"));
 if (result.exit_code != 0) std::cerr << result.err << "\n";
 ```
 
 Every `*_args` method is pure: it returns what the cli would be given without
 running anything, so the whole surface is testable without a binary. A domain
-the cli could not sign throws `ryskv12::Error` before anything is spawned.
+the cli could not sign throws `rysk::Error` before anything is spawned.
 
 ### Taking (premium rfq)
 
@@ -82,14 +90,14 @@ rfq signers. A request's `validUntil` is in **milliseconds**; see the cli README
 for its fields.
 
 ```cpp
-sdk.run(sdk.v8_pools_args(url));
+sdk.run(sdk.v8_pools_args());
 // a json array of requests as the api takes them; answers with no body
-sdk.run(sdk.v8_request_args("requests.json", chain_id, nonce_a, url));
-sdk.run(sdk.v8_taker_requests_args(pool, url));        // the pool's live requests
-sdk.run(sdk.v8_request_quotes_args(request_id, url));  // the quotes on one
-sdk.run(sdk.v8_cancel_request_args(request_id, chain_id, nonce_b, url));
+sdk.run(sdk.v8_request_args("requests.json", chain_id, nonce_a));
+sdk.run(sdk.v8_taker_requests_args(pool));        // the pool's live requests
+sdk.run(sdk.v8_request_quotes_args(request_id));  // the quotes on one
+sdk.run(sdk.v8_cancel_request_args(request_id, chain_id, nonce_b));
 // take a quote: prints the settling transaction's hash
-Output taken = sdk.run(sdk.v8_execute_args(quote_id, nonce_c, url));
+Output taken = sdk.run(sdk.v8_execute_args(quote_id, nonce_c));
 ```
 
 ## Approving and depositing
@@ -175,10 +183,10 @@ into nonces the api has already seen.
 
 | Path | What |
 | --- | --- |
-| `include/ryskv12/client.hpp` | the arg builders and process spawning |
-| `include/ryskv12/models.hpp` | Request, Quote, Transfer, responses |
-| `include/ryskv12/json.hpp` | the json subset those two need |
-| `include/ryskv12/nonce.hpp` | the file backed nonce counter |
+| `include/rysk/client.hpp` | the arg builders and process spawning |
+| `include/rysk/models.hpp` | Request, Quote, Transfer, responses |
+| `include/rysk/json.hpp` | the json subset those two need |
+| `include/rysk/nonce.hpp` | the file backed nonce counter |
 | `tests/harness.hpp` | the test harness, small enough to not be a dependency |
 
 The library embeds `scripts/fetch_latest_release.sh`, generated into the build

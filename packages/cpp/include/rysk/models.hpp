@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "ryskv12/json.hpp"
+#include "rysk/json.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 
 /// A chain id as the server sends it, kept as text because go marshals it as a
 /// hex string and the websocket flow sends a number. Use `chain_id_value` to
@@ -104,6 +104,31 @@ struct RequestV2 {
   std::vector<Leg> legs;
 };
 
+/// A settled trade, one per stdout line of `trades_args`. On chain before it is
+/// sent. Strike, quantity and price come in both scales.
+struct Trade {
+  std::string source;  ///< "v12": the websocket auction; "v8": the premium rfq
+  std::int64_t chain_id = 0;
+  std::string tx_hash;
+  std::int64_t timestamp = 0;  ///< unix seconds; tells a late, backlogged trade from a new one
+  std::string buyer;  ///< of the option
+  std::string seller;
+  std::string underlying;
+  std::string collateral;
+  std::int64_t expiry = 0;  ///< unix seconds
+  bool is_put = false;
+  std::string strike_e8;
+  std::string strike_e18;
+  std::string quantity_e8;
+  std::string quantity_e18;
+  std::string price_e8;  ///< premium per option; empty on a v8 trade whose premium asset is unknown
+  std::string price_e18;
+  std::string total_premium;  ///< in premium asset units
+  std::string premium_asset;  ///< empty when unknown
+
+  static std::optional<Trade> from_json(const Json& value);
+};
+
 /// Where your price stands, so you can re-quote rather than wait.
 struct QuoteNotification {
   std::string rfq_id;
@@ -147,4 +172,4 @@ struct JsonRpcResponse {
   static std::optional<JsonRpcResponse> parse(std::string_view text);
 };
 
-}  // namespace ryskv12
+}  // namespace rysk

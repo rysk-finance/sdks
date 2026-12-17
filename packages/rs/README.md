@@ -1,4 +1,4 @@
-# ryskv12
+# rysk
 
 Rust sdk to interact with [Rysk v12](https://rysk.finance).
 
@@ -13,7 +13,7 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
 
 ```toml
 [dependencies]
-ryskv12 = "5"
+rysk = "5"
 ```
 
 The cli binary is not bundled. Either download it from
@@ -21,14 +21,17 @@ The cli binary is not bundled. Either download it from
 directory as `rysk`, or let the sdk fetch it once at startup:
 
 ```rust
-let sdk = ryskv12::Rysk::new(ryskv12::Env::Testnet, private_key)?;
+let sdk = rysk::Rysk::new(rysk::Env::Testnet, private_key)?;
 sdk.setup()?; // blocking: downloads ./rysk and makes it executable
+
+// an empty key: read only, see "Read only" in the repo README
+let watcher = rysk::Rysk::new(rysk::Env::Testnet, "")?;
 ```
 
 ## Quoting
 
 ```rust
-use ryskv12::{Env, NonceCounter, Quote, Rysk, TypedDataDomain};
+use rysk::{Env, NonceCounter, Quote, Rysk, TypedDataDomain};
 
 let sdk = Rysk::builder(Env::Testnet, private_key)
     .cli_path("./rysk")
@@ -84,7 +87,7 @@ sdk.v8_execute_args(&quote_id, &nonces.next()?, None);
 ## The websocket flow
 
 Spawn `connect` once per endpoint and keep it. Websocket commands - quotes,
-transfers, balances, positions, `will_redeem_args` - are written to its stdin with `ryskv12::send`: the
+transfers, balances, positions, `will_redeem_args` - are written to its stdin with `rysk::send`: the
 running cli signs each one and sends it, no process per command.
 
 ```rust
@@ -94,8 +97,8 @@ let mut maker = sdk.execute(&sdk.connect_args("maker"))?;
 let mut commands = maker.stdin.take().unwrap();
 let replies = BufReader::new(maker.stdout.take().unwrap());
 
-ryskv12::send(&mut commands, &sdk.balances_args(&maker_address))?;
-ryskv12::send(&mut commands, &sdk.quote_args(&rfq_id, &quote)?)?;
+rysk::send(&mut commands, &sdk.balances_args(&maker_address))?;
+rysk::send(&mut commands, &sdk.quote_args(&rfq_id, &quote)?)?;
 for line in replies.lines() {
     println!("{}", line?); // one json-rpc message per line
 }
@@ -122,9 +125,9 @@ same sockets. Needs CLI 5.4.0 or newer. Quotes and confirmations take the rfq an
 the winning quote as json, as received, so their legs are signed verbatim.
 
 ```rust
-use ryskv12::{Leg, RequestV2};
+use rysk::{Leg, RequestV2};
 
-ryskv12::send(&mut maker, &sdk.turbo_quote_args(&rfq_id, &rfq_json, &maker_address, "15000000000000000000", &nonce, valid_until))?;
+rysk::send(&mut maker, &sdk.turbo_quote_args(&rfq_id, &rfq_json, &maker_address, "15000000000000000000", &nonce, valid_until))?;
 
 let request = RequestV2 {
     chain_id: 999,
@@ -136,8 +139,8 @@ let request = RequestV2 {
     taker_pays: false, // true on a debit spread
     legs: vec![/* Leg { strike, is_put, is_taker_buy, collateral_asset, collateral_amount: None } */],
 };
-ryskv12::send(&mut taker, &sdk.turbo_request_args(&request)?)?;
-ryskv12::send(&mut taker, &sdk.turbo_confirm_args(&winning_quote_json, &nonce, None))?;
+rysk::send(&mut taker, &sdk.turbo_request_args(&request)?)?;
+rysk::send(&mut taker, &sdk.turbo_confirm_args(&winning_quote_json, &nonce, None))?;
 ```
 
 ## Approving and depositing
@@ -160,7 +163,7 @@ The cli writes one json-rpc message per line. A failed call carries `error`
 instead of `result`, so read that first:
 
 ```rust
-use ryskv12::{JsonRpcResponse, Request};
+use rysk::{JsonRpcResponse, Request};
 
 let res = JsonRpcResponse::from_json(line)?;
 if let Some(err) = &res.error {

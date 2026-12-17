@@ -10,7 +10,8 @@ SDKs run each as a short lived process. None of it goes through `connect`.
 | production | `https://premium.rysk.finance` (the CLI's default) |
 | testnet | `https://insti-testnet.rysk.finance` |
 
-Pass `--url` to point the CLI somewhere else, or set `RYSK_PREMIUM_URL` once.
+Pass `--url` to point the CLI somewhere else, or set `RYSK_PREMIUM_URL` once. The SDKs pass their env's
+url, so `Env.TESTNET` talks to testnet.
 
 ## Roles
 
@@ -111,7 +112,16 @@ closes.
 
 ### Knowing a quote was filled
 
-The api pushes nothing, so a maker polls. Two reads answer it:
+The api's websocket pushes each settled trade once it is on chain. `rysk
+trades` follows it, together with the v12 feed, and prints one json line per
+trade, labelled `"source": "v8"` for these:
+
+```sh
+rysk trades --accounts <0xmaker>
+```
+
+It exits when a feed drops, so poll to catch up after a restart. Two reads
+answer it, and like every read here they need no key:
 
 ```sh
 rysk v8 trades --account <0xmaker> [--chain_id 84532] [--pool <0xpool>]

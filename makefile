@@ -38,7 +38,7 @@ build: build-cli build-ts build-py build-rs build-cpp
 # from what this writes.
 FETCH := scripts/fetch_latest_release.sh
 sync-scripts:
-	for d in $(TS_DIR)/scripts $(PY_DIR)/ryskV12/scripts $(RS_DIR)/scripts $(CPP_DIR)/scripts; do cp $(FETCH) $$d/; done
+	for d in $(TS_DIR)/scripts $(PY_DIR)/src/rysk/scripts $(RS_DIR)/scripts $(CPP_DIR)/scripts; do cp $(FETCH) $$d/; done
 
 build-cli:
 	cd $(CLI_DIR) && VERSION=$(VERSION) ./build.sh
