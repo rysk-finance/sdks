@@ -12,9 +12,9 @@ it runs this whole flow against the real testnet api.
 
 ```python
 import json, time
-from ryskV12.client import Rysk, Env
-from ryskV12.models import Quote, Request, is_request
-from ryskV12.nonce import NonceCounter
+from rysk.client import Rysk, Env
+from rysk.models import Quote, Request, is_request
+from rysk.nonce import NonceCounter
 
 URL = "https://insti-testnet.rysk.finance"   # None for production
 

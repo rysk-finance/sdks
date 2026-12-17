@@ -2,9 +2,9 @@
 // other sdks get from their standard library, so it is tested on its own terms.
 
 #include "harness.hpp"
-#include "ryskv12/json.hpp"
+#include "rysk/json.hpp"
 
-using ryskv12::Json;
+using rysk::Json;
 
 static Json parsed(const std::string& text) {
   auto value = Json::parse(text);

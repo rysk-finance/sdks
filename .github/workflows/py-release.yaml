@@ -44,8 +44,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          min=$(sed -n 's/.*_min_sdk_version: str = "\(.*\)".*/\1/p' ryskV12/client.py | head -n 1)
-          [ -n "$min" ] || { echo "::error::could not read the minimum cli version from ryskV12/client.py"; exit 1; }
+          min=$(sed -n 's/.*_min_sdk_version: str = "\(.*\)".*/\1/p' src/rysk/client.py | head -n 1)
+          [ -n "$min" ] || { echo "::error::could not read the minimum cli version from src/rysk/client.py"; exit 1; }
           "$GITHUB_WORKSPACE/scripts/require-cli.sh" "$min" "${{ github.repository }}"
 
       - name: Build package

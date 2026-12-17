@@ -1,6 +1,6 @@
 {
-  "name": "ryskv12",
-  "version": "5.4.0",
+  "name": "rysk",
+  "version": "5.4.1",
   "description": "Rysk V12 client",
   "repository": {
     "type": "git",
@@ -42,7 +42,7 @@
   "type": "module",
   "scripts": {
     "build": "npx tsc",
-    "postinstall": "chmod +x scripts/* && (./scripts/fetch_latest_release.sh || echo 'ryskv12: could not download the cli; run scripts/fetch_latest_release.sh, or set the cli path yourself')",
+    "postinstall": "chmod +x scripts/* && (./scripts/fetch_latest_release.sh || echo 'rysk: could not download the cli; run scripts/fetch_latest_release.sh, or set the cli path yourself')",
     "pretest": "npx tsc",
     "test": "node --test 'test/*.test.js'"
   },

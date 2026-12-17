@@ -3,7 +3,7 @@
 //! same acceptances and rejections against the wire shapes those predicates
 //! were written for.
 
-use ryskv12::{ChainId, JsonRpcResponse, QuoteNotification, Request, Transfer};
+use rysk::{ChainId, JsonRpcResponse, QuoteNotification, Request, Transfer};
 
 const MAKER: &str = "0x1000000000000000000000000000000000000001";
 const HANDLER: &str = "0x2000000000000000000000000000000000000002";

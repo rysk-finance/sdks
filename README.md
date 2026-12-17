@@ -4,19 +4,22 @@ Monorepo for the Rysk client stack: the Go CLI and the SDKs that wrap it.
 
 | Package | Path | Published as | Release tag |
 | --- | --- | --- | --- |
-| CLI | [`packages/cli`](packages/cli) | GitHub release binaries | `cli-vX.Y.Z` |
-| TypeScript SDK | [`packages/ts`](packages/ts) | npm [`ryskv12`](https://www.npmjs.com/package/ryskv12) | `ts-vX.Y.Z` |
-| Python SDK | [`packages/py`](packages/py) | PyPI [`ryskV12`](https://pypi.org/project/ryskV12/) | `py-vX.Y.Z` |
-| Rust SDK | [`packages/rs`](packages/rs) | crates.io `ryskv12` | `rs-vX.Y.Z` |
-| C++ SDK | [`packages/cpp`](packages/cpp) | source, via CMake | `cpp-vX.Y.Z` |
+| CLI | [`packages/cli`](packages/cli) | GitHub release binaries | `rysk-vX.Y.Z` |
+| TypeScript SDK | [`packages/ts`](packages/ts) | npm [`rysk`](https://www.npmjs.com/package/rysk) | `ts-vX.Y.Z` |
+| Python SDK | [`packages/py`](packages/py) | PyPI [`rysk`](https://pypi.org/project/rysk/) | `py-vX.Y.Z` |
+| Rust SDK | [`packages/rs`](packages/rs) | crates.io [`rysk`](https://crates.io/crates/rysk) | `rs-vX.Y.Z` |
+| C++ SDK | [`packages/cpp`](packages/cpp) | source, via CMake (`rysk::rysk`) | `cpp-vX.Y.Z` |
 
 The SDKs do not reimplement the protocol — they spawn the CLI binary and talk
 to it over stdio. A websocket connection is one long-lived `connect` process:
 server messages come out on its stdout, and the SDK writes commands (quotes,
 transfers, account reads) to its stdin, where they are signed and sent in that
 same process. Published SDK packages download the CLI from this
-repo's releases (`scripts/fetch_latest_release.sh`, picking the newest `cli-v*`
+repo's releases (`scripts/fetch_latest_release.sh`, picking the newest `rysk-v*`
 release). Point them elsewhere with `RYSK_CLI_REPO` / `RYSK_CLI_TAG_PREFIX`.
+
+CLI releases up to 5.3.0 are tagged `cli-v*`. SDKs up to 5.3.0 download the newest
+of those and cannot drive a later CLI, so keep `cli-v5.3.0` and add no new `cli-v*` tags.
 
 How the two RFQ flows work end to end, whichever package you use:
 
@@ -55,7 +58,7 @@ publishes on a merge.
    fails a PR that changes an SDK without bumping it.
 2. **Release the CLI first** if the SDK needs a newer one — run *Release CLI*
    with a version (e.g. `4.0.0`). It cross-compiles linux and darwin on both
-   architectures and publishes a `cli-v4.0.0` release with the binaries attached.
+   architectures and publishes a `rysk-v4.0.0` release with the binaries attached.
 3. **Run the SDK's release workflow.** It builds from `main`, refuses to
    republish a version that is already tagged, checks that a CLI release exists
    satisfying that SDK's minimum, then tags, releases and publishes.
@@ -76,10 +79,14 @@ workflow file that publishes it:
 | npm | `ts-release.yaml` | none |
 | crates.io | `rs-release.yaml` | `crates-io` |
 
-crates.io only takes a trusted publisher for a crate that already exists, so the
-first `ryskv12` release uses an api token: put it in a `CARGO_REGISTRY_TOKEN`
-secret on the `crates-io` environment and run the workflow. Then add the trusted
-publisher and delete the secret. The C++ SDK publishes nothing: its
+Claim a package name on its registry before it appears in this repo: a name that
+is documented but unregistered can be taken by anyone, and a pending publisher
+on PyPI does not reserve it. Publish a `0.0.0` placeholder by hand, which npm and
+crates.io need anyway before they accept a trusted publisher, then add the
+publisher. On npm, allow it to run `npm publish`, and release within two days or
+it expires.
+
+The C++ SDK publishes nothing: its
 workflow only tags `cpp-vX.Y.Z` for FetchContent or a submodule to pin.
 
 The environment is part of the OIDC claim, so a publisher configured with the

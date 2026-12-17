@@ -33,8 +33,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "ryskv12"
-version = "5.4.0"
+name = "rysk"
+version = "5.4.1"
 dependencies = [
  "serde",
  "serde_json",

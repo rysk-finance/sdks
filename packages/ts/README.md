@@ -7,7 +7,7 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
 ## Setup
 
 The package comes with a postinstall script that automatically pulls the [latest release of `rysk cli`](https://github.com/rysk-finance/sdks/releases).
-If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `cli-v*` release into your project directory as `rysk`.
+If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `rysk-v*` release into your project directory as `rysk`.
 
 ## Run
 

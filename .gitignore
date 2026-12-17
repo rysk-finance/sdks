@@ -34,7 +34,7 @@ packages/cli/rysk-*
 .rysk-nonce
 
 # CLI binaries dropped into the SDK packages by `make dev-bin`
-# (packages/py/ryskV12 is the python package itself, hence the exact names)
+# (packages/py/src/rysk is the python package itself, hence the exact names)
 /packages/ts/rysk
 /packages/py/rysk
 

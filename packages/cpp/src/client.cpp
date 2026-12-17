@@ -1,4 +1,4 @@
-#include "ryskv12/client.hpp"
+#include "rysk/client.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -15,10 +15,10 @@
 #include <mutex>
 #include <sstream>
 
-#include "ryskv12/fetch_script.hpp"
+#include "rysk/fetch_script.hpp"
 #include "trim.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 
 const char* const kReleasesUrl = "https://github.com/rysk-finance/sdks/releases";
 
@@ -593,4 +593,4 @@ std::string Rysk::setup() const {
   return downloaded;
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

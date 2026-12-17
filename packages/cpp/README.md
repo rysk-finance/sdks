@@ -1,4 +1,4 @@
-# ryskv12 (C++)
+# rysk (C++)
 
 C++ sdk to interact with [Rysk v12](https://rysk.finance).
 
@@ -23,10 +23,10 @@ As a subproject:
 
 ```cmake
 add_subdirectory(sdks/packages/cpp)
-target_link_libraries(your_app PRIVATE ryskv12::ryskv12)
+target_link_libraries(your_app PRIVATE rysk::rysk)
 ```
 
-`RYSKV12_BUILD_TESTS` defaults on for a top level build and off as a subproject.
+`RYSK_BUILD_TESTS` defaults on for a top level build and off as a subproject.
 
 The cli binary is not bundled. Download it from
 [releases](https://github.com/rysk-finance/sdks/releases) into your working
@@ -35,10 +35,10 @@ directory as `rysk`, or call `setup()` once at startup.
 ## Quoting
 
 ```cpp
-#include "ryskv12/client.hpp"
-#include "ryskv12/nonce.hpp"
+#include "rysk/client.hpp"
+#include "rysk/nonce.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 Rysk::Options options;
 options.cli_path = "./rysk";
@@ -73,7 +73,7 @@ if (result.exit_code != 0) std::cerr << result.err << "\n";
 
 Every `*_args` method is pure: it returns what the cli would be given without
 running anything, so the whole surface is testable without a binary. A domain
-the cli could not sign throws `ryskv12::Error` before anything is spawned.
+the cli could not sign throws `rysk::Error` before anything is spawned.
 
 ### Taking (premium rfq)
 
@@ -175,10 +175,10 @@ into nonces the api has already seen.
 
 | Path | What |
 | --- | --- |
-| `include/ryskv12/client.hpp` | the arg builders and process spawning |
-| `include/ryskv12/models.hpp` | Request, Quote, Transfer, responses |
-| `include/ryskv12/json.hpp` | the json subset those two need |
-| `include/ryskv12/nonce.hpp` | the file backed nonce counter |
+| `include/rysk/client.hpp` | the arg builders and process spawning |
+| `include/rysk/models.hpp` | Request, Quote, Transfer, responses |
+| `include/rysk/json.hpp` | the json subset those two need |
+| `include/rysk/nonce.hpp` | the file backed nonce counter |
 | `tests/harness.hpp` | the test harness, small enough to not be a dependency |
 
 The library embeds `scripts/fetch_latest_release.sh`, generated into the build

@@ -9,9 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include "ryskv12/models.hpp"
+#include "rysk/models.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 
 extern const char* const kReleasesUrl;
 
@@ -221,4 +221,4 @@ class Rysk {
   void report_version(const std::string& found) const;
 };
 
-}  // namespace ryskv12
+}  // namespace rysk

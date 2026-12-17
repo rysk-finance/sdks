@@ -1,11 +1,11 @@
-#include "ryskv12/models.hpp"
+#include "rysk/models.hpp"
 
 #include <cerrno>
 #include <cstdlib>
 
 #include "trim.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 namespace {
 
 // A required field: present and of the right type, or the whole parse fails.
@@ -247,4 +247,4 @@ std::optional<JsonRpcResponse> JsonRpcResponse::parse(std::string_view text) {
   return from_json(*value);
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

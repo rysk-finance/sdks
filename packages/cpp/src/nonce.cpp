@@ -1,10 +1,10 @@
-#include "ryskv12/nonce.hpp"
+#include "rysk/nonce.hpp"
 
 #include <chrono>
 #include <fstream>
 #include <stdexcept>
 
-namespace ryskv12 {
+namespace rysk {
 
 NonceCounter::NonceCounter(std::string path) : path_(std::move(path)) {
   std::ifstream file(path_);
@@ -35,4 +35,4 @@ std::string NonceCounter::next() {
   return std::to_string(nonce);
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

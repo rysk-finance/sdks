@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ryskv12::{Env, Leg, Quote, Request, RequestV2, Rysk, TypedDataDomain};
+use rysk::{Env, Leg, Quote, Request, RequestV2, Rysk, TypedDataDomain};
 
 /// well known test key; its address is the maker below
 const PK: &str = "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318";
@@ -344,7 +344,7 @@ fn send_writes_one_json_line_of_args() {
         .spawn()
         .expect("cat must spawn");
     let args: Vec<String> = vec!["quote".into(), "--rfq_id".into(), "a \"b\"\n".into()];
-    ryskv12::send(child.stdin.as_mut().unwrap(), &args).unwrap();
+    rysk::send(child.stdin.as_mut().unwrap(), &args).unwrap();
 
     let mut line = String::new();
     BufReader::new(child.stdout.take().unwrap())

@@ -25,11 +25,11 @@
 #include <vector>
 
 #include "harness.hpp"
-#include "ryskv12/client.hpp"
-#include "ryskv12/json.hpp"
+#include "rysk/client.hpp"
+#include "rysk/json.hpp"
 #include "trim.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 /// well known test key; its address is the maker below
 static const char* const PK =

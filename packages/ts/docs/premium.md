@@ -12,8 +12,8 @@ it runs this whole flow against the real testnet api.
 
 ```ts
 import { writeFileSync } from "node:fs";
-import Rysk, { Env, NonceCounter } from "ryskv12";
-import { isRequest, type Quote, type Request } from "ryskv12/models";
+import Rysk, { Env, NonceCounter } from "rysk";
+import { isRequest, type Quote, type Request } from "rysk/models";
 
 const URL = "https://insti-testnet.rysk.finance";   // undefined for production
 

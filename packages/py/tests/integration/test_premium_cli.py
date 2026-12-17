@@ -16,8 +16,8 @@ from typing import Callable, List
 
 import pytest
 
-from ryskV12.client import Env, Rysk
-from ryskV12.models import Leg, Quote, Request, RequestV2, TypedDataDomain, is_request
+from rysk.client import Env, Rysk
+from rysk.models import Leg, Quote, Request, RequestV2, TypedDataDomain, is_request
 
 CLI = os.environ.get("RYSK_CLI_PATH", "./rysk")
 # well known test key; its address is the maker below
