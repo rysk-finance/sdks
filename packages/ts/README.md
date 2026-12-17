@@ -6,6 +6,16 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
 
 ## Setup
 
+```bash
+npm install rysk
+```
+
+Coming from the old `ryskv12` package (5.3.0):
+
+- `npm uninstall ryskv12`, and import from `rysk` and `rysk/models`.
+- Every `premium*` method is now `v8*`: `premiumQuoteBatch` is `v8QuoteBatch`.
+- The CLI is `./rysk` by default, not `./ryskV12`, and a CLI older than 5.4.0 will not work.
+
 The package comes with a postinstall script that automatically pulls the [latest release of `rysk cli`](https://github.com/rysk-finance/sdks/releases).
 If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `rysk-v*` release into your project directory as `rysk`.
 
@@ -35,6 +45,8 @@ CLI yourself instead of through `execute`, set that variable too, or the CLI wil
 ### Instantiation
 
 ```ts
+import Rysk, { Env } from "rysk";
+
 const privateKey = "0xYOUR_PRIVATE_KEY";
 const env = Env.TESTNET; // Env.LOCAL | Env.TESTNET | Env.MAINNET
 const ryskSDK = new Rysk(env, privateKey, "/path/to/rysk"); // Optional CLI path

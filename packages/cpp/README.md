@@ -28,6 +28,13 @@ target_link_libraries(your_app PRIVATE rysk::rysk)
 
 `RYSK_BUILD_TESTS` defaults on for a top level build and off as a subproject.
 
+Coming from `cpp-v5.3.0`:
+
+- The target, headers and namespace were named `ryskv12`. Link `rysk::rysk`, include
+  `rysk/...` and use `namespace rysk`.
+- Every `premium_*` method is now `v8_*`: `premium_quote_batch` is `v8_quote_batch`.
+- The cli is `./rysk` by default, not `./ryskV12`, and a cli older than 5.4.0 will not work.
+
 The cli binary is not bundled. Download it from
 [releases](https://github.com/rysk-finance/sdks/releases) into your working
 directory as `rysk`, or call `setup()` once at startup.

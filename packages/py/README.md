@@ -11,8 +11,11 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
     ```bash
     poetry add rysk
     ```
-    Coming from the old `ryskV12` package: `poetry remove ryskV12`, and import from `rysk`
-    instead of `ryskV12`.
+    Coming from the old `ryskV12` package (5.3.0):
+    - `poetry remove ryskV12`, and import from `rysk`.
+    - Every `premium_*` method is now `v8_*`: `premium_quote_batch` is `v8_quote_batch`.
+    - `v12_cli_path` is now `cli_path`. It defaults to `./rysk`, not `./ryskV12`, and a CLI older
+      than 5.4.0 will not work.
 3.  **Get the `rysk` CLI:** call `Rysk(...).setup()` (see below), or download the newest `rysk-v*`
     release from https://github.com/rysk-finance/sdks/releases into your project as `rysk`.
 
