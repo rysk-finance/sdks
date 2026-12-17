@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -414,4 +415,36 @@ test("without a key the CLI sees a blank one, never this process's", async () =>
     delete process.env.RYSK_PRIVATE_KEY;
     Rysk.prototype._sdkVersionCheck = versionCheck;
   }
+});
+
+test("the default cli is ./rysk, else the copy postinstall left in the package", () => {
+  // laid out as npm installs it, under a path with a space in it
+  const project = join(mkdtempSync(join(tmpdir(), "rysk-")), "my project");
+  const pkg = join(project, "node_modules", "rysk");
+  cpSync(new URL("../dist", import.meta.url), join(pkg, "dist"), { recursive: true });
+  cpSync(new URL("../package.json", import.meta.url), join(pkg, "package.json"));
+  // strict, so a version check that runs the wrong file, or none, shows up
+  writeFileSync(
+    join(project, "run.mjs"),
+    `import Rysk, { Env } from "rysk";
+     const rysk = new Rysk(Env.TESTNET, "", undefined, true);
+     rysk.execute(["version"]).on("message", (m) => console.log(String(m))).on("error", () => {});`,
+  );
+  const fakeCli = (path, version) =>
+    writeFileSync(path, `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+  const run = () => spawnSync(process.execPath, ["run.mjs"], { cwd: project, encoding: "utf8" });
+
+  assert.match(run().stderr, /^\.\/rysk could not be run/, "no cli anywhere: ask for ./rysk");
+
+  fakeCli(join(pkg, "rysk"), "99.0.1");
+  assert.deepEqual([run().stdout, run().stderr], ["99.0.1\n", ""], "the package's own copy");
+
+  mkdirSync(join(project, "rysk"));
+  assert.equal(run().stdout, "99.0.1\n", "a folder named rysk is not a cli");
+
+  const other = join(project, "elsewhere");
+  mkdirSync(other);
+  fakeCli(join(other, "rysk"), "99.0.2");
+  const fromOther = spawnSync(process.execPath, ["../run.mjs"], { cwd: other, encoding: "utf8" });
+  assert.equal(fromOther.stdout, "99.0.2\n", "./rysk in the working directory wins");
 });

@@ -1,6 +1,8 @@
-import { ChildProcess, exec, spawn } from "child_process";
+import { ChildProcess, execFile, spawn } from "child_process";
 import { EventEmitter } from "events";
+import { statSync } from "fs";
 import { createInterface } from "readline";
+import { fileURLToPath } from "url";
 
 import { HexString, Quote, RequestV2, Transfer } from "./models.js";
 
@@ -88,6 +90,16 @@ function compareVersions(left: Version, right: Version) {
   return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
+const isFile = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/** `./rysk` if there is one, else the copy postinstall left in this package. */
+function defaultCliPath(): string {
+  if (isFile("./rysk")) return "./rysk";
+  const packaged = fileURLToPath(new URL("../rysk", import.meta.url));
+  return isFile(packaged) ? packaged : "./rysk";
+}
+
 class Rysk {
   private _env: Env;
   private _cli_path: string;
@@ -99,12 +111,14 @@ class Rysk {
    * @param privateKey left out (or ""), the SDK is read only: the CLI gets no
    * key, not even one in this process's environment, so every command that
    * signs fails with `Required flag "private_key" not set` and the rest work.
+   * @param cliPath left out, `./rysk` in the working directory, or else the
+   * cli this package downloaded when it was installed.
    * @param strictVersion throw instead of warning when the CLI is too old.
    */
   constructor(
     env: Env,
     privateKey: string = "",
-    cliPath: string = "./rysk",
+    cliPath: string = defaultCliPath(),
     strictVersion: boolean = false,
   ) {
     this._env = env;
@@ -115,7 +129,7 @@ class Rysk {
   }
 
   private _sdkVersionCheck() {
-    exec([this._cli_path, "version"].join(" "), (error, stdout, stderr) => {
+    execFile(this._cli_path, ["version"], (error, stdout, stderr) => {
       if (error) {
         console.error(
           `${this._cli_path} could not be run: ${error.message}\nDownload it here ${RELEASES_URL}.`,
