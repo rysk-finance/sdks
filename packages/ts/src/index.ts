@@ -92,7 +92,7 @@ class Rysk {
   private _env: Env;
   private _cli_path: string;
   private _private_key: string;
-  private _minSdkVersion: string = "5.4.0";
+  private _minSdkVersion: string = "5.5.0";
   private _strictVersion: boolean;
 
   /**

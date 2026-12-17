@@ -9,9 +9,14 @@ Integration guides: [V12 websocket auction](docs/v12.md) · [Premium RFQ](docs/p
 1.  **Ensure Python 3.11+ is installed.**
 2.  **Install the required dependencies:**
     ```bash
-    poetry add ryskV12
+    poetry add rysk
     ```
-3.  **Get the `rysk` CLI:** call `Rysk(...).setup()` (see below), or download the newest `cli-v*`
+    Coming from the old `ryskV12` package (5.3.0):
+    - `poetry remove ryskV12`, and import from `rysk`.
+    - Every `premium_*` method is now `v8_*`: `premium_quote_batch` is `v8_quote_batch`.
+    - `v12_cli_path` is now `cli_path`. It defaults to `./rysk`, not `./ryskV12`, and a CLI older
+      than 5.4.0 will not work.
+3.  **Get the `rysk` CLI:** call `Rysk(...).setup()` (see below), or download the newest `rysk-v*`
     release from https://github.com/rysk-finance/sdks/releases into your project as `rysk`.
 
 ## Run
@@ -26,7 +31,7 @@ contain it. If you spawn the CLI yourself, set that variable too, or the CLI wil
 ### Instantiation
 
 ```python
-from ryskV12.client import Rysk, Env
+from rysk.client import Rysk, Env
 
 private_key = "YOUR_PRIVATE_KEY"
 rysk_sdk = Rysk(env=Env.TESTNET, private_key=private_key, cli_path="./rysk")
@@ -112,7 +117,7 @@ rysk_sdk.send(maker, rysk_sdk.balances_args(account))
 ### Deposit / Withdraw
 
 ```python
-from ryskV12.models import Transfer
+from rysk.models import Transfer
 
 transfer_details = Transfer(
     user="0xabc",  # the maker
@@ -148,7 +153,7 @@ rysk_sdk.execute(rysk_sdk.self_redeem_args(84532, "46", expiry=1767225600, exclu
 ### Send a Quote
 
 ```python
-from ryskV12.models import Quote
+from rysk.models import Quote
 
 request_id = "some-uuid-from-server"  # the rfq id; request is the rfq itself
 quote_details = Quote(
@@ -185,7 +190,7 @@ Multi-leg RFQs (covered calls, cash-secured puts, credit and debit spreads) on t
 same sockets. Needs CLI 5.4.0 or newer.
 
 ```python
-from ryskV12.models import Leg, RequestV2
+from rysk.models import Leg, RequestV2
 
 # maker, on "maker": rfq is the /rfqs/<asset> broadcast's result, signed verbatim
 rysk_sdk.send(maker, rysk_sdk.turbo_quote_args(rfq_id, rfq, maker_address, "15000000000000000000", nonce, valid_until))

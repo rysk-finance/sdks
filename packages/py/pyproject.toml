@@ -1,13 +1,13 @@
 [tool.poetry]
-name = "ryskV12"
-version = "5.4.0"
+name = "rysk"
+version = "5.5.0"
 description = "Python sdk to interact with Rysk v12"
 authors = ["thundering-silence <jack@rysk.finance>"]
 license = "MIT"
 readme = "README.md"
 homepage = "https://rysk.finance"
 repository = "https://github.com/rysk-finance/sdks"
-packages = [{include = "ryskV12"}]
+packages = [{include = "rysk", from = "src"}]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: POSIX :: Linux",

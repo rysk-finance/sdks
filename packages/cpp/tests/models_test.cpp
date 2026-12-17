@@ -5,9 +5,9 @@
 #include <string>
 
 #include "harness.hpp"
-#include "ryskv12/models.hpp"
+#include "rysk/models.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 static const char* const MAKER = "0x1000000000000000000000000000000000000001";
 static const char* const HANDLER = "0x2000000000000000000000000000000000000002";

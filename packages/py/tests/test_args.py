@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from ryskV12.client import Env, Rysk, _parse_version
-from ryskV12.models import (
+from rysk.client import Env, Rysk, _parse_version
+from rysk.models import (
     ErrorData,
     JSONRPCResponse,
     Leg,
@@ -21,7 +21,7 @@ from ryskV12.models import (
     is_request,
     is_transfer,
 )
-from ryskV12.nonce import NonceCounter
+from rysk.nonce import NonceCounter
 
 MAKER = "0x1000000000000000000000000000000000000001"
 HANDLER = "0x2000000000000000000000000000000000000002"

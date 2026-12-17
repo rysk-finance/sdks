@@ -13,7 +13,7 @@ flow against the real testnet api.
 ```rust
 use std::error::Error;
 use std::time::{SystemTime, UNIX_EPOCH};
-use ryskv12::{Env, NonceCounter, Quote, Request, Rysk};
+use rysk::{Env, NonceCounter, Quote, Request, Rysk};
 use serde_json::{json, Value};
 
 // the premium api is the env's: Env::Testnet is https://insti-testnet.rysk.finance;

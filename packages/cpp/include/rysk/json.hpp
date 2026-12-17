@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ryskv12 {
+namespace rysk {
 
 class Json {
  public:
@@ -76,4 +76,4 @@ class Json {
   Object object_;
 };
 
-}  // namespace ryskv12
+}  // namespace rysk

@@ -1,7 +1,7 @@
 //! Mirrors the typescript and python arg-builder suites: the three sdks have to
 //! spell the cli's flags the same way, so these assert the same things.
 
-use ryskv12::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Trade, Transfer, TypedDataDomain};
+use rysk::{Env, Leg, NonceCounter, Quote, RequestV2, Rysk, Trade, Transfer, TypedDataDomain};
 
 const MAKER: &str = "0x1000000000000000000000000000000000000001";
 const HANDLER: &str = "0x2000000000000000000000000000000000000002";
@@ -324,7 +324,7 @@ fn premium_taker_builders_spell_the_cli_flags() {
 
 /// Serialises one quote with this domain as a batch, the only way a premium
 /// quote's domain is checked.
-fn batch(domain: Option<TypedDataDomain>) -> Result<String, ryskv12::Error> {
+fn batch(domain: Option<TypedDataDomain>) -> Result<String, rysk::Error> {
     sdk().v8_quote_batch(&[("req".to_string(), Quote { domain, ..quote() })])
 }
 
@@ -343,7 +343,7 @@ fn premium_rejects_a_domain_the_cli_cannot_sign() {
     }));
     assert!(salted.contains("salt is not supported"), "got {salted}");
     let other_chain = err(Some(TypedDataDomain {
-        chain_id: Some(ryskv12::ChainId::Number(8453)),
+        chain_id: Some(rysk::ChainId::Number(8453)),
         ..premium_domain()
     }));
     assert!(
@@ -351,7 +351,7 @@ fn premium_rejects_a_domain_the_cli_cannot_sign() {
         "got {other_chain}"
     );
     let not_a_number = err(Some(TypedDataDomain {
-        chain_id: Some(ryskv12::ChainId::Text("mainnet".into())),
+        chain_id: Some(rysk::ChainId::Text("mainnet".into())),
         ..premium_domain()
     }));
     assert!(
@@ -364,7 +364,7 @@ fn premium_rejects_a_domain_the_cli_cannot_sign() {
 fn premium_accepts_a_matching_hex_chain_id() {
     // the server marshals chain ids as hex strings, so 0x14a34 is 84532
     batch(Some(TypedDataDomain {
-        chain_id: Some(ryskv12::ChainId::Text("0x14a34".into())),
+        chain_id: Some(rysk::ChainId::Text("0x14a34".into())),
         ..premium_domain()
     }))
     .unwrap();

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace ryskv12 {
+namespace rysk {
 
 /// File backed monotonic nonce source.
 ///
@@ -33,4 +33,4 @@ class NonceCounter {
   std::uint64_t last_ = 0;
 };
 
-}  // namespace ryskv12
+}  // namespace rysk

@@ -17,10 +17,10 @@ the real testnet api.
 #include <chrono>
 #include <fstream>
 
-#include "ryskv12/client.hpp"
-#include "ryskv12/nonce.hpp"
+#include "rysk/client.hpp"
+#include "rysk/nonce.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 // the premium api is the env's: Env::Testnet is https://insti-testnet.rysk.finance;
 // a url as the last argument overrides it
@@ -136,7 +136,7 @@ std::ofstream("quotes.json") << maker.v8_quote_batch(batch);
 ok(maker, maker.v8_quote_batch_args("quotes.json"));
 ```
 
-`v8_quote_batch` throws `ryskv12::Error` on a domain the CLI could not
+`v8_quote_batch` throws `rysk::Error` on a domain the CLI could not
 sign (a `salt`, another chain) before anything is written. The post returns no
 ids: match your live quotes on nonce.
 

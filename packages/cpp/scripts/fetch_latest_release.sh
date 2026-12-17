@@ -1,7 +1,7 @@
 #!/bin/bash
 
 GITHUB_REPO="${RYSK_CLI_REPO:-rysk-finance/sdks}"
-CLI_TAG_PREFIX="${RYSK_CLI_TAG_PREFIX:-cli-v}"
+CLI_TAG_PREFIX="${RYSK_CLI_TAG_PREFIX:-rysk-v}"
 
 # The one copy: `make sync-scripts` copies it into every sdk package, which
 # each publish on their own. Exits non zero on any failure.

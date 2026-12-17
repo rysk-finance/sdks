@@ -1,4 +1,4 @@
-#include "ryskv12/client.hpp"
+#include "rysk/client.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -15,17 +15,17 @@
 #include <mutex>
 #include <sstream>
 
-#include "ryskv12/fetch_script.hpp"
+#include "rysk/fetch_script.hpp"
 #include "trim.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 
 const char* const kReleasesUrl = "https://github.com/rysk-finance/sdks/releases";
 
 namespace {
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks.
-constexpr std::array<int, 3> kMinCliVersion{5, 4, 0};
+constexpr std::array<int, 3> kMinCliVersion{5, 5, 0};
 
 void pair(std::vector<std::string>& args, const char* flag, std::string value) {
   args.emplace_back(flag);
@@ -615,4 +615,4 @@ std::string Rysk::setup() const {
   return downloaded;
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

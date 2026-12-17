@@ -7,10 +7,10 @@
 #include <array>
 
 #include "harness.hpp"
-#include "ryskv12/client.hpp"
-#include "ryskv12/nonce.hpp"
+#include "rysk/client.hpp"
+#include "rysk/nonce.hpp"
 
-using namespace ryskv12;
+using namespace rysk;
 
 static const char* const MAKER = "0x1000000000000000000000000000000000000001";
 static const char* const HANDLER = "0x2000000000000000000000000000000000000002";

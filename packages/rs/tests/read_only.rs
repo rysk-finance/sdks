@@ -1,7 +1,7 @@
 //! Its own test binary: it sets this process's environment, which no other test
 //! may race.
 
-use ryskv12::{Env, Rysk};
+use rysk::{Env, Rysk};
 
 /// Without a key the cli sees a blank one, never this process's.
 #[test]

@@ -48,7 +48,7 @@ class Rysk:
     _env: Env
     _cli_path: str
     _private_key: str
-    _min_sdk_version: str = "5.4.0"
+    _min_sdk_version: str = "5.5.0"
 
     def __init__(
         self,

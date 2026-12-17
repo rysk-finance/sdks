@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "ryskv12/json.hpp"
+#include "rysk/json.hpp"
 
-namespace ryskv12 {
+namespace rysk {
 
 /// A chain id as the server sends it, kept as text because go marshals it as a
 /// hex string and the websocket flow sends a number. Use `chain_id_value` to
@@ -172,4 +172,4 @@ struct JsonRpcResponse {
   static std::optional<JsonRpcResponse> parse(std::string_view text);
 };
 
-}  // namespace ryskv12
+}  // namespace rysk

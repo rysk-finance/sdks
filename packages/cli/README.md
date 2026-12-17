@@ -11,11 +11,14 @@ This CLI allows you to connect to a WebSocket server, send signed messages for a
 
 ## Installation
 
-1.  **Clone the repository (if the code is in one):**
+Download the newest `rysk-v*` [release](https://github.com/rysk-finance/sdks/releases) for your
+platform and save it as `rysk`, or build it from source:
+
+1.  **Clone the repository:**
 
     ```bash
-    git clone <repository_url>
-    cd <repository_directory>
+    git clone https://github.com/rysk-finance/sdks.git
+    cd sdks/packages/cli
     ```
 
 2.  **Build the CLI:**

@@ -1,4 +1,4 @@
-#include "ryskv12/json.hpp"
+#include "rysk/json.hpp"
 
 #include <cctype>
 #include <cerrno>
@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <sstream>
 
-namespace ryskv12 {
+namespace rysk {
 namespace {
 
 const Json& null_json() {
@@ -445,4 +445,4 @@ std::string Json::dump() const {
   return "null";
 }
 
-}  // namespace ryskv12
+}  // namespace rysk

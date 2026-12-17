@@ -8,7 +8,7 @@ pub const RELEASES_URL: &str = "https://github.com/rysk-finance/sdks/releases";
 
 /// Oldest cli this sdk will not warn about. Kept in step with the other sdks'
 /// `_minSdkVersion` / `_min_sdk_version`.
-const MIN_CLI_VERSION: (u64, u64, u64) = (5, 4, 0);
+const MIN_CLI_VERSION: (u64, u64, u64) = (5, 5, 0);
 
 const DEFAULT_CLI_PATH: &str = "./rysk";
 
@@ -730,6 +730,6 @@ mod tests {
         assert!(parse_version("4.10.0") > parse_version("4.9.0"));
         assert!(parse_version("4.9.9") < Some(MIN_CLI_VERSION));
         assert!(parse_version("5.3.0") < Some(MIN_CLI_VERSION));
-        assert!(parse_version("5.4.0") >= Some(MIN_CLI_VERSION));
+        assert!(parse_version("5.5.0") >= Some(MIN_CLI_VERSION));
     }
 }

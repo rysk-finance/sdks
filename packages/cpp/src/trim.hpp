@@ -4,7 +4,7 @@
 
 #include <string>
 
-namespace ryskv12 {
+namespace rysk {
 
 /// `raw` without leading or trailing whitespace.
 inline std::string trim(const std::string& raw) {
@@ -14,4 +14,4 @@ inline std::string trim(const std::string& raw) {
   return raw.substr(begin, end - begin + 1);
 }
 
-}  // namespace ryskv12
+}  // namespace rysk
