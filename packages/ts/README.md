@@ -14,9 +14,10 @@ Coming from the old `ryskv12` package (5.3.0):
 
 - `npm uninstall ryskv12`, and import from `rysk` and `rysk/models`.
 - Every `premium*` method is now `v8*`: `premiumQuoteBatch` is `v8QuoteBatch`.
-- The CLI is `./rysk` by default, not `./ryskV12`, and a CLI older than 5.4.0 will not work.
+- The CLI is now called `rysk`, not `ryskV12`, and one older than 5.4.0 will not work.
 
-The package comes with a postinstall script that automatically pulls the [latest release of `rysk cli`](https://github.com/rysk-finance/sdks/releases).
+The package comes with a postinstall script that automatically pulls the [latest release of `rysk cli`](https://github.com/rysk-finance/sdks/releases)
+into the package. The SDK uses that copy, unless your working directory has a `./rysk` of its own.
 If the script fails to do so please navigate to https://github.com/rysk-finance/sdks/releases and download the newest `rysk-v*` release into your project directory as `rysk`.
 
 ## Run
@@ -49,10 +50,10 @@ import Rysk, { Env } from "rysk";
 
 const privateKey = "0xYOUR_PRIVATE_KEY";
 const env = Env.TESTNET; // Env.LOCAL | Env.TESTNET | Env.MAINNET
-const ryskSDK = new Rysk(env, privateKey, "/path/to/rysk"); // Optional CLI path
+const ryskSDK = new Rysk(env, privateKey); // a third argument sets the CLI path
 
 // A fourth argument makes a CLI older than this SDK throw instead of warning:
-const strictSDK = new Rysk(env, privateKey, "./rysk", true);
+const strictSDK = new Rysk(env, privateKey, undefined, true);
 
 // No key: read only, see "Read only" in the repo README
 const watcher = new Rysk(env);
