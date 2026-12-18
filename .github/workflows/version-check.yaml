@@ -23,9 +23,6 @@ jobs:
           - package: rs
             path: packages/rs
             manifest: packages/rs/Cargo.toml
-          - package: cpp
-            path: packages/cpp
-            manifest: packages/cpp/CMakeLists.txt
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,8 +45,6 @@ jobs:
             case "${{ matrix.package }}" in
               ts) jq -r .version ;;
               py|rs) sed -n 's/^version *= *"\(.*\)"/\1/p' | head -n 1 ;;
-              # cmake_minimum_required's VERSION is not at the start of a line
-              cpp) sed -n 's/^ *VERSION \([0-9][^ )]*\).*/\1/p' | head -n 1 ;;
             esac
           }
           manifest="${{ matrix.manifest }}"

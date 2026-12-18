@@ -2,12 +2,11 @@ CLI_DIR := packages/cli
 TS_DIR  := packages/ts
 PY_DIR  := packages/py
 RS_DIR  := packages/rs
-CPP_DIR := packages/cpp
 
 VERSION ?= dev
 LDFLAGS := -X 'main.Version=$(VERSION)'
 
-.PHONY: help sync-scripts build build-cli build-ts build-py build-rs build-cpp dev-bin install-bin clean test-py test-rs test-cpp e2e
+.PHONY: help sync-scripts build build-cli build-ts build-py build-rs dev-bin install-bin clean test-py test-rs e2e
 
 # `make e2e` needs RYSK_E2E_PRIVATE_KEY (maker), RYSK_E2E_TAKER_PRIVATE_KEY (an
 # rfq signer on RYSK_E2E_POOL) and RYSK_E2E_POOL (optionally RYSK_E2E_PREMIUM_URL
@@ -21,24 +20,22 @@ help:
 	@echo "build-ts   - tsc the TypeScript SDK"
 	@echo "build-py   - poetry build the Python SDK"
 	@echo "build-rs   - cargo build the Rust SDK"
-	@echo "build-cpp  - cmake build the C++ SDK"
 	@echo "dev-bin    - build the CLI for this machine and drop it into the SDK packages"
 	@echo "install-bin- drop an already built CLI into the SDK packages"
 	@echo "test-py    - run the Python test suite"
 	@echo "test-rs    - run the Rust test suite"
-	@echo "test-cpp   - run the C++ test suite"
 	@echo "e2e        - trade an rfq end to end on the testnet premium api, every package"
 	@echo "sync-scripts - copy scripts/fetch_latest_release.sh into every sdk package"
 	@echo "clean      - remove build output and dev binaries"
 
-build: build-cli build-ts build-py build-rs build-cpp
+build: build-cli build-ts build-py build-rs
 
 # Each package publishes on its own, so each carries a copy of the cli download
 # script; scripts/ holds the one that is edited. CI fails when a copy differs
 # from what this writes.
 FETCH := scripts/fetch_latest_release.sh
 sync-scripts:
-	for d in $(TS_DIR)/scripts $(PY_DIR)/src/rysk/scripts $(RS_DIR)/scripts $(CPP_DIR)/scripts; do cp $(FETCH) $$d/; done
+	for d in $(TS_DIR)/scripts $(PY_DIR)/src/rysk/scripts $(RS_DIR)/scripts; do cp $(FETCH) $$d/; done
 
 build-cli:
 	cd $(CLI_DIR) && VERSION=$(VERSION) ./build.sh
@@ -51,10 +48,6 @@ build-py:
 
 build-rs:
 	cd $(RS_DIR) && cargo build --release
-
-build-cpp:
-	cmake -S $(CPP_DIR) -B $(CPP_DIR)/build -DCMAKE_BUILD_TYPE=Release
-	cmake --build $(CPP_DIR)/build
 
 # Local dev/e2e: the SDKs shell out to a CLI binary next to the package
 # (`./rysk` for TS, `./rysk` for python), which in published packages
@@ -71,9 +64,8 @@ install-bin:
 	cp $(CLI_DIR)/rysk-dev $(TS_DIR)/rysk
 	cp $(CLI_DIR)/rysk-dev $(PY_DIR)/rysk
 	cp $(CLI_DIR)/rysk-dev $(RS_DIR)/rysk
-	cp $(CLI_DIR)/rysk-dev $(CPP_DIR)/rysk
-	chmod +x $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk $(CPP_DIR)/rysk
-	@echo "CLI $(VERSION) installed into ts, py, rs and cpp"
+	chmod +x $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk
+	@echo "CLI $(VERSION) installed into ts, py and rs"
 
 test-py:
 	cd $(PY_DIR) && poetry run pytest
@@ -81,19 +73,14 @@ test-py:
 test-rs:
 	cd $(RS_DIR) && cargo test
 
-# ctest runs each suite from $(CPP_DIR), which is where dev-bin leaves the binary
-test-cpp: build-cpp
-	ctest --test-dir $(CPP_DIR)/build --output-on-failure
-
 # Each package opens an rfq, quotes it, cancels and requotes, and takes the
 # trade on chain. Skips, rather than fails, when the keys are not set.
-e2e: dev-bin build-cpp
+e2e: dev-bin
 	cd $(CLI_DIR) && go test -run TestPremiumE2E -v .
 	cd $(TS_DIR) && npx tsc && node --test --test-name-pattern=testnet test/integration.test.js
 	cd $(PY_DIR) && poetry run pytest tests/integration -k testnet -v -rs
 	cd $(RS_DIR) && cargo test --test cli testnet -- --nocapture
-	ctest --test-dir $(CPP_DIR)/build --output-on-failure -R cli -V
 
 clean:
-	rm -f $(CLI_DIR)/rysk-* $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk $(CPP_DIR)/rysk
-	rm -rf $(TS_DIR)/dist $(PY_DIR)/dist $(RS_DIR)/target $(CPP_DIR)/build
+	rm -f $(CLI_DIR)/rysk-* $(TS_DIR)/rysk $(PY_DIR)/rysk $(RS_DIR)/rysk
+	rm -rf $(TS_DIR)/dist $(PY_DIR)/dist $(RS_DIR)/target

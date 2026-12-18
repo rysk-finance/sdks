@@ -41,7 +41,3 @@ packages/cli/rysk-*
 # Rust
 target/
 /packages/rs/rysk
-
-# C++
-/packages/cpp/build/
-/packages/cpp/rysk
