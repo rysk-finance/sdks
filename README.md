@@ -8,7 +8,6 @@ Monorepo for the Rysk client stack: the Go CLI and the SDKs that wrap it.
 | TypeScript SDK | [`packages/ts`](packages/ts) | npm [`rysk`](https://www.npmjs.com/package/rysk) | `ts-vX.Y.Z` |
 | Python SDK | [`packages/py`](packages/py) | PyPI [`rysk`](https://pypi.org/project/rysk/) | `py-vX.Y.Z` |
 | Rust SDK | [`packages/rs`](packages/rs) | crates.io [`rysk`](https://crates.io/crates/rysk) | `rs-vX.Y.Z` |
-| C++ SDK | [`packages/cpp`](packages/cpp) | source, via CMake (`rysk::rysk`) | `cpp-vX.Y.Z` |
 
 The SDKs do not reimplement the protocol — they spawn the CLI binary and talk
 to it over stdio. A websocket connection is one long-lived `connect` process:
@@ -59,15 +58,14 @@ SDK that requires it.
 
 ```sh
 make dev-bin     # build the CLI from source into every SDK package
-make build       # build all five packages
+make build       # build all four packages
 make test-py     # python test suite
 make test-rs     # rust test suite
-make test-cpp    # c++ test suite
 make help        # everything else
 ```
 
 `make dev-bin` puts a locally built binary at `packages/ts/rysk`,
-`packages/py/rysk`, `packages/rs/rysk` and `packages/cpp/rysk` — the paths each SDK's
+`packages/py/rysk` and `packages/rs/rysk` — the paths each SDK's
 integration tests already look in — so they exercise your working
 tree, not a published release. Every SDK's integration tests skip themselves
 when that binary is absent.
@@ -109,8 +107,8 @@ crates.io need anyway before they accept a trusted publisher, then add the
 publisher. On npm, allow it to run `npm publish`, and release within two days or
 it expires.
 
-The C++ SDK publishes nothing: its
-workflow only tags `cpp-vX.Y.Z` for FetchContent or a submodule to pin.
+The C++ SDK was removed after 5.5.0. Its `cpp-v*` tags stay, so anything pinned
+to one still builds.
 
 The environment is part of the OIDC claim, so a publisher configured with the
 wrong one — or with none where the job declares one — is rejected.
